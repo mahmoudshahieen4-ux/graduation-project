@@ -15,9 +15,10 @@ interface DoctorNotificationBellProps {
   showPanel: boolean;
   setShowPanel: (v: boolean) => void;
   onNotificationSelect?: (notification: Notification) => void;
+  notifications?: Notification[];
 }
 
-export function DoctorNotificationBell({ unreadCount, showPanel, setShowPanel, onNotificationSelect }: DoctorNotificationBellProps) {
+export function DoctorNotificationBell({ unreadCount, showPanel, setShowPanel, onNotificationSelect, notifications = [] }: DoctorNotificationBellProps) {
   return (
     <div className="relative flex items-center gap-2">
       <button

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import type { Socket } from "socket.io-client";
 import { User } from "../types";
-import { getSocket, setSocketAuthToken } from "./socket";
+import { getSocket, setSocketAuthToken } from "../lib/socket";
 
 export interface Notification {
   id: string;
@@ -32,7 +33,7 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const socketRef = useRef<WebSocket | null>(null);
+  const socketRef = useRef<Socket | null>(null);
   const mountedRef = useRef(true);
 
   // Initial fetch of notifications via REST API

@@ -13,6 +13,7 @@ import { canAccessCall, canAccessPatient } from "./src/security/access-control";
 import { attachDiagnosisReviews, type DiagnosisReview } from "./src/security/diagnosis-review";
 import { resolveDemoEnabled, resolveJwtSecret } from "./src/security/auth-config";
 import { parseGeminiAnalysis } from "./src/security/gemini-analysis";
+import { registerPatientRecordRoutes } from "./routes/patientRecords";
 
 dotenv.config({ quiet: true, override: false });
 
@@ -2051,6 +2052,25 @@ app.post("/api/chat", requireAuth as any, async (req, res) => {
     console.error("Gemini chat request failed:", chatErr?.status || chatErr?.statusCode || "", chatErr?.message || chatErr);
     res.status(503).json({ error: "تعذر الوصول إلى Gemini حالياً. حاول مرة أخرى لاحقاً." });
   }
+});
+
+// Patient records (medical history, scans, diagnoses) - Stage 4
+registerPatientRecordRoutes(app, {
+  requireAuth,
+  hasPatientAccess,
+  isScanAccessibleToDoctor,
+  findPatientById,
+  listScansForPatient: async (patientId) =>
+    mongoEnabled
+      ? await MedicalScanModel.find({ patientId }).lean() as any
+      : scans.filter(scan => scan.patientId === patientId),
+  listReviewsForScan: async (scanId) =>
+    mongoEnabled
+      ? await DiagnosisReviewModel.find({ scanId }).sort({ reviewedAt: -1 }).lean() as any
+      : diagnosisReviews
+          .filter(item => item.scanId === scanId)
+          .sort((a, b) => String(b.reviewedAt).localeCompare(String(a.reviewedAt))),
+  getMedicalHistory: (patient) => Array.isArray(patient?.medicalHistory) ? patient.medicalHistory : [],
 });
 
 // ==========================================
