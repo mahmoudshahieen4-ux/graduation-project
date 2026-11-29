@@ -1,0 +1,34 @@
+# TODO - MongoDB + Mongoose Migration
+
+- [x] Fix server.ts: add persistent JSON offline mode and Mongoose-ready dual storage.
+- [ ] auth:
+  - [x] POST /api/auth/register: bcrypt.hash(password) then persist
+  - [x] POST /api/auth/login: bcrypt.compare(password) then return signed JWT + user
+- [ ] seed:
+  - [ ] If UserModel is empty: create doc-1 and pat-1 only with password "123456" hashed.
+  - [x] Ensure seed doesn't create duplicates.
+- [ ] scans:
+  - [ ] GET /api/scans, DELETE /api/scans/:id, PUT /api/scans/:id/diagnosis use MedicalScanModel.
+  - [ ] /api/diagnose: keep Gemini prompt+logic unchanged, but persist result using MedicalScanModel.create.
+- [ ] dashboard stats and patients endpoints:
+  - [ ] /api/dashboard/stats aggregates from Mongo.
+  - [ ] /api/patients and PATCH /api/patients/:id use UserModel.
+- [ ] calls (voice):
+  - [ ] /api/calls and /api/calls/:patientId use VoiceCallModel.
+- [ ] conversations:
+  - [ ] Add routes:
+    - GET /api/conversations
+    - GET /api/conversations/:patientId
+    - GET /api/conversations/:patientId/messages
+    - POST /api/conversations/:patientId/messages
+    - POST /api/conversations/:patientId/read
+  - [ ] unreadCount logic using lastReadByDoctorAt/lastReadByPatientAt
+- [ ] Ensure ESM compatibility in server.ts:
+  - [ ] correct __dirname usage for production static serving.
+- [x] Add offline mode entry: DISABLE_MONGODB=true.
+- [ ] Run: npm run lint + npm run build
+- [ ] Manual tests:
+  - [ ] login/register
+  - [ ] diagnose upload
+  - [ ] send/read conversation messages
+
