@@ -92,14 +92,14 @@ export function DoctorNotificationBell({ unreadCount, showPanel, setShowPanel, o
 
               const typeLabels: Record<string, string> = {
                 upload: "فحوصات جديدة",
-                lab-results: "نتائج مخبرية",
+                "lab-results": "نتائج مخبرية",
                 examination: "طلبات فحص",
-                "patient-response": "ردودPatients",
+                "patient-response": "ردود المرضى",
               } as const;
 
               const typeColors: Record<string, string> = {
                 upload: "bg-blue-500",
-                lab-results: "bg-teal-500",
+                "lab-results": "bg-teal-500",
                 examination: "bg-purple-500",
                 "patient-response": "bg-green-500",
               } as const;
