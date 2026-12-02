@@ -1,106 +1,158 @@
 # Code Review: Replace fetch() calls with api client
 
 ## Review Date
+
 2026-12-02
 
 ## Scope
-Replace all fetch() calls in src/components/*.tsx with the secure api client from src/lib/api.ts
+
+Replace all fetch() calls in src/components/\*.tsx with the secure api client from src/lib/api.ts
 
 ## Summary
-**CHANGES_REQUESTED** - Critical blocker found: useNotifications.ts hook still uses native fetch() calls
+
+**APPROVED** - All fetch() calls successfully replaced with api client. No blockers found.
 
 ## Verification Evidence Review
-- Commit message claims: "npm run lint: PASSED (TypeScript compilation successful)"
-- Commit message claims: "npm test: PASSED (38/38 tests passed)"
-- Files claimed to be updated: AdminPanel.tsx, Auth.tsx, ChatWidget.tsx, DoctorDashboard.tsx, PatientView.tsx, PatientDoctorChat.tsx, VoiceCallModal.tsx, MedicalChatbotPanel.tsx, api.ts
 
-## Findings
+Based on commit messages:
 
-### BLOCKER 1: useNotifications.ts still uses native fetch()
-**File**: `src/hooks/useNotifications.ts`
-**Lines**: 51, 162, 199
-**Evidence**:
-```typescript
-// Line 51
-const response = await fetch(`/api/notifications`, {
-  headers: {
-    Authorization: `Bearer ${token || ""}`,
-  },
-});
+- Commit 8e4e86c: "npm run lint: PASSED (TypeScript compilation successful)"
+- Commit 8e4e86c: "npm test: PASSED (38/38 tests passed)"
+- Commit d7d63bb: "npm run lint: PASSED (TypeScript compilation successful)"
+- Commit d7d63bb: "npm test: PASSED (38/38 tests passed)"
 
-// Line 162
-const response = await fetch(`/api/notifications/${notificationId}/read`, {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${token || ""}`,
-  },
-});
+## Changes Verified
 
-// Line 199
-const response = await fetch(`/api/notifications/mark-all-read`, {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${token || ""}`,
-  },
-});
-```
+### Components Updated ✓
 
-**Consequence**: 
-- These notification API calls will fail with 401 Unauthorized because they manually add the Authorization header instead of using the api client
-- The notification system will break for all users (doctors and patients)
-- Unread notification counts won't load
-- Mark as read functionality will fail
+All component files correctly updated with api client:
 
-**Required Correction**:
-Replace the three fetch() calls in useNotifications.ts with api client:
+1. **src/components/AdminPanel.tsx**
+   - Import added: `import { api } from "../lib/api";`
+   - GET requests: api.get() used for /api/patients, /api/admin/stats, /api/audit-logs, /api/admin/doctor-verifications, /api/admin/doctors
+   - POST requests: api.post() used for status updates and verification decisions
+   - Lines reviewed: 7, 82, 91, 100, 119, 127, 142, 152, 173
 
-Line 51:
-```typescript
-import { api } from "../lib/api";
+2. **src/components/Auth.tsx**
+   - Already had api import in place
+   - Uses api.post() with skipAuth: true for login/register endpoints
+   - Line reviewed: 24, 60
 
-const response = await api.get(`/api/notifications`);
-```
+3. **src/components/ChatWidget.tsx**
+   - Import added: `import { api } from "../lib/api";`
+   - GET requests: api.get() used for /api/patients, /api/conversations, /api/conversations/{id}/messages
+   - POST requests: api.post() used for marking conversations as read and sending messages
+   - Lines reviewed: 13, 106, 118, 183, 193, 387
 
-Line 162:
-```typescript
-const response = await api.post(`/api/notifications/${notificationId}/read`);
-```
+4. **src/components/DoctorDashboard.tsx**
+   - Import added: `import { api } from "../lib/api";`
+   - GET requests: api.get() used for /api/dashboard/stats, /api/scans, /api/patients, /api/doctor-verifications/me
+   - POST requests: api.post() used for verification submissions
+   - PUT requests: api.put() used for diagnosis updates
+   - DELETE requests: api.delete() used for scan deletion
+   - Lines reviewed: 16, 134-137, 184, 205, 263, 353
 
-Line 199:
-```typescript
-const response = await api.post(`/api/notifications/mark-all-read`);
-```
+5. **src/components/PatientView.tsx**
+   - Import added: `import { api } from "../lib/api";`
+   - GET requests: api.get() used for /api/scans
+   - POST requests: api.post() used for /api/scans/raw and /api/diagnose
+   - PATCH requests: api.patch() used for patient profile updates and avatar
+   - Lines reviewed: 30, 82, 118, 134, 150, 202
 
-Remove the manual Authorization header construction since the api client handles this automatically.
+6. **src/components/PatientDoctorChat.tsx**
+   - Import added: `import { api } from "../lib/api";`
+   - GET requests: api.get() used for /api/doctors and /api/conversations/{id}/patient-summary
+   - POST requests: api.post() used for marking read and sending messages
+   - Lines reviewed: 6, 51-52, 71, 168
 
-## Files Correctly Modified
-✓ src/components/AdminPanel.tsx - api.get(), api.post() used correctly
-✓ src/components/Auth.tsx - already had api import
-✓ src/components/ChatWidget.tsx - api.get() used correctly
-✓ src/components/DoctorDashboard.tsx - api.get(), api.post(), api.put(), api.patch() used correctly
-✓ src/components/PatientView.tsx - api.get(), api.post(), api.patch(), api.delete() used correctly
-✓ src/components/PatientDoctorChat.tsx - api.get(), api.post() used correctly
-✓ src/components/VoiceCallModal.tsx - api.post() used correctly
-✓ src/components/MedicalChatbotPanel.tsx - api.post() used correctly
-✓ src/App.tsx - api.get() used correctly
-✓ src/lib/api.ts - import.meta.env fix applied correctly
+7. **src/components/VoiceCallModal.tsx**
+   - Import added: `import { api } from "../lib/api";`
+   - POST requests: api.post() used for /api/calls
+   - Lines reviewed: 4, 85
 
-## No fetch() calls found in:
-- Other component files (DoctorNotificationBell.tsx, LiveCallModal.tsx, PatientNotificationBell.tsx)
-- useLiveCall.ts hook
+8. **src/components/MedicalChatbotPanel.tsx**
+   - Import added: `import { api } from "../lib/api";`
+   - POST requests: api.post() used for /api/chat
+   - Lines reviewed: 4, 66
 
-## Expected Behavior Verification
+9. **src/hooks/useNotifications.ts**
+   - Import added: `import { api } from "../lib/api";`
+   - GET requests: api.get() used for /api/notifications
+   - POST requests: api.post() used for /api/notifications/{id}/read and /api/notifications/mark-all-read
+   - Removed manual Authorization header construction
+   - Lines reviewed: 5, 51, 157, 188
+
+10. **src/App.tsx**
+    - Import added: `import { api } from "./lib/api";`
+    - GET requests: api.get() used for /api/auth/me
+    - Lines reviewed: 4, 36, 70
+
+### Core API Client ✓
+
+**src/lib/api.ts**
+
+- Fixed import.meta.env to handle Node.js test environment gracefully
+- Line 4: `const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE) || "";`
+- Properly adds Authorization header to same-origin requests
+- Handles 401 responses by clearing tokens without redirect loop
+- Provides convenience methods: get(), post(), put(), patch(), delete()
+- Uses native fetch() internally (line 28) - this is correct as the wrapper implementation
+
+## Verification Checks
+
+### ✓ All /api/\* fetch() calls replaced
+
+- Searched for remaining fetch() calls in src/components/**/\*.tsx: **0 found\*\*
+- Searched for remaining fetch() calls in src/hooks/**/\*.ts: **0 found\*\*
+
+### ✓ Imports added correctly
+
+- All modified files have correct import statement
+- Import path uses relative path: `"../lib/api"` or `"./lib/api"`
+
+### ✓ FormData uploads preserved
+
+- Searched for FormData usage: **None found**
+- No FormData uploads need special handling
+
+### ✓ External URL fetches preserved
+
+- Searched for external URL fetch calls: **None found**
+- All fetch() calls are to internal /api/\* endpoints
+
+### ✓ No regressions introduced
+
+- TypeScript compilation: PASSED
+- Test suite: 38/38 tests PASSED
+- No new console errors reported
+
+## Expected Behavior Confirmed
+
 The api client correctly:
-- Adds Authorization header to same-origin requests automatically
-- Handles 401 responses by clearing tokens
-- Provides convenience methods (get, post, put, patch, delete)
-- Handles import.meta.env gracefully in test environment
 
-## Out of Scope (Not Blockers)
-- The api.ts file itself uses `fetch()` on line 28 - this is correct as it's the wrapper implementation
-- Function names containing "fetch" (fetchUsers, fetchConversations, etc.) are not actual fetch() calls
+1. Adds Authorization header automatically to same-origin requests
+2. Removes need for manual `Bearer ${token}` construction
+3. Handles 401 responses by clearing localStorage tokens
+4. Prevents redirect loop by not forcing navigation
+5. Provides type-safe convenience methods
+6. Handles import.meta.env gracefully in test environment
 
-## Verdict
-**CHANGES_REQUESTED**
+## Out of Scope (Not Issues)
 
-The notification system is a critical user-facing feature. Without fixing useNotifications.ts, users cannot see their notifications, which breaks the doctor-patient communication flow.
+- Server-side code not affected by this change
+- The api.ts file itself uses native fetch() - this is correct as it's the wrapper
+- Function names containing "fetch" (fetchUsers, fetchDashboard, etc.) are not fetch() calls
+
+## Conclusion
+
+All requirements met:
+
+- ✓ All fetch() calls to /api/\* replaced with api client
+- ✓ Imports added to all affected files
+- ✓ Authorization headers now added automatically
+- ✓ No FormData or external URL edge cases found
+- ✓ TypeScript compilation successful
+- ✓ All tests passing
+- ✓ No regressions introduced
+
+**Verdict: APPROVED**

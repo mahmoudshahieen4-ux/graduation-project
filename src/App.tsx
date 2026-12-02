@@ -95,41 +95,55 @@ export default function App() {
 
   if (!user) {
     return (
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-slate-500">جارٍ تحميل النظام...</div>}>
+      <Suspense fallback={
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-teal-50">
+          <div className="text-center">
+            <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-blue-500 to-teal-500 rounded-2xl flex items-center justify-center animate-pulse">
+              <Activity className="w-8 h-8 text-white" />
+            </div>
+            <p className="text-slate-600 font-semibold">جارٍ تحميل النظام...</p>
+            <div className="mt-4 flex gap-2 justify-center">
+              <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
+              <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
+              <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
+            </div>
+          </div>
+        </div>
+      }>
         <Auth onLoginSuccess={handleLoginSuccess} />
       </Suspense>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-blue-500/10 selection:text-blue-600" dir="rtl">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 text-slate-800 flex flex-col font-sans selection:bg-blue-500/10 selection:text-blue-600 animate-fade-in" dir="rtl">
       
-      {/* GLOBAL Header Navigation: White Bento Glassmorphism */}
-      <header className="bg-white/85 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40 px-4 py-3 shadow-xs">
+      {/* GLOBAL Header Navigation: Modern Glass Morphism */}
+      <header className="glass sticky top-0 z-40 px-4 py-3 shadow-lg border-b border-white/20">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           
           {/* Logo brand */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 bg-blue-50 rounded-xl border border-blue-100 flex items-center justify-center text-blue-600">
-              <Stethoscope className="w-5.5 h-5.5 text-blue-600 animate-pulse" />
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 bg-gradient-to-br from-blue-500 to-teal-500 rounded-xl flex items-center justify-center shadow-lg transform hover:scale-105 transition-transform">
+              <Stethoscope className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-sm font-extrabold text-slate-800 tracking-tight leading-none">
+              <h1 className="text-base font-extrabold text-slate-800 tracking-tight leading-none">
                 نظام التشخيص الطبي الذكـي
               </h1>
-              <span className="text-[10px] text-slate-400 font-bold tracking-wide mt-1 block">Intelligent Diagnostic & Medical AI System</span>
+              <span className="text-[11px] text-slate-500 font-medium tracking-wide mt-0.5 block">Intelligent Medical Diagnostic System</span>
             </div>
           </div>
 
-          {/* Nav pills for Doctors to switch views: Embedded Bento Control */}
+          {/* Nav pills for Doctors to switch views: Modern Tabs */}
           {user.role === UserRole.DOCTOR && (
-            <div className="hidden sm:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/60 text-xs">
+            <div className="hidden sm:flex items-center glass-dark p-1.5 rounded-xl text-xs gap-1">
               <button
                 onClick={() => setActiveTab("dashboard")}
-                className={`px-4 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`px-5 py-2 rounded-lg font-bold transition-all duration-300 cursor-pointer ${
                   activeTab === "dashboard"
-                    ? "bg-white text-blue-600 shadow-sm border border-slate-200/50"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-gradient-to-r from-blue-500 to-teal-500 text-white shadow-lg"
+                    : "text-slate-300 hover:text-white hover:bg-white/10"
                 }`}
               >
                 لوحة المتابعة الطبية
@@ -137,12 +151,12 @@ export default function App() {
             </div>
           )}
 
-          {/* Profile card dropdown & Logout trigger */}
+          {/* Profile card & Logout */}
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-slate-100 p-1.5 px-3.5 rounded-xl border border-slate-200/60">
+            <div className="flex items-center gap-2.5 glass px-4 py-2 rounded-xl shadow-md hover:shadow-lg transition-shadow">
               <img
                 src={user.avatarUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=60&auto=format&fit=crop"}
-                className="w-5.5 h-5.5 rounded-full object-cover shrink-0 border border-white shadow-xs"
+                className="w-8 h-8 rounded-full object-cover shrink-0 border-2 border-white shadow-md"
                 alt={user.name}
               />
               <div className="text-right hidden sm:block">
@@ -155,10 +169,10 @@ export default function App() {
 
             <button
               onClick={handleLogout}
-              className="p-2.5 bg-rose-50 hover:bg-rose-100/50 border border-rose-100 text-rose-600 rounded-xl transition-colors cursor-pointer"
+              className="p-3 bg-gradient-to-br from-rose-500 to-red-500 hover:from-rose-600 hover:to-red-600 text-white rounded-xl transition-all duration-300 cursor-pointer shadow-md hover:shadow-lg transform hover:scale-105"
               title="خروج من الحساب"
             >
-              <LogOut className="w-4 h-4 scale-x-[-1]" />
+              <LogOut className="w-4.5 h-4.5 scale-x-[-1]" />
             </button>
           </div>
 
