@@ -911,6 +911,11 @@ const JWT_SECRET_KEY = new TextEncoder().encode(JWT_SECRET);
 const JWT_ISSUER = "medical-diagnosis-system";
 const JWT_AUDIENCE = "medical-app";
 
+// T3.6: Secure ID generation with crypto.randomUUID()
+function newId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
 async function signToken(userId: string): Promise<string> {
   const jti = crypto.randomUUID();
   return await new SignJWT({ sub: userId })
@@ -1283,7 +1288,7 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
       passwordHash: string;
       verificationStatus?: "pending" | "verified" | "rejected";
     } = {
-      id: `u-${Date.now()}`,
+      id: newId("u"),
       email: email.toLowerCase(),
       name,
       role: role as UserRole,
@@ -1424,7 +1429,7 @@ app.post(
         .json({ error: "اسم التخصص بالعربية والإنجليزية مطلوب." });
     }
     const specialty = {
-      id: `specialty-${Date.now()}`,
+      id: newId("specialty"),
       nameAr: String(nameAr).trim(),
       nameEn: String(nameEn).trim(),
       active: Boolean(active),
@@ -1516,7 +1521,7 @@ async function createNotification(
   if (existing) return existing;
 
   const record = {
-    id: `notification-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
+    id: newId("notification"),
     recipientId,
     dedupeKey,
     read: false,
@@ -1570,7 +1575,7 @@ async function createAuditLog(
   entityId: string,
 ) {
   const record = {
-    id: `audit-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
+    id: newId("audit"),
     actorId: actor.id,
     actorName: actor.name,
     actorRole: actor.role,
@@ -2302,7 +2307,7 @@ app.put(
       recommendations,
     };
     const review: DiagnosisReview = {
-      id: `review-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
+      id: newId("review"),
       scanId: existingScan.id,
       patientId: existingScan.patientId,
       reviewerId: authUser.id,
@@ -2502,7 +2507,7 @@ app.post("/api/scans/raw", requireAuth as any, async (req, res) => {
   }
 
   const newScan: MedicalScan = {
-    id: `scan-${Date.now()}`,
+    id: newId("scan"),
     patientId: patient.id,
     patientName: patient.name,
     patientAge: patient.age,
@@ -2613,7 +2618,7 @@ app.post("/api/diagnose", requireAuth as any, diagnoseLimiter, async (req, res) 
 
   let analysisGenerated = false;
   try {
-    const scanId = `scan-${Date.now()}`;
+    const scanId = newId("scan");
     let imagePayload: { mimeType: string; base64Data: string };
     try {
       imagePayload = await loadImageForGemini(imageUrl);
@@ -2950,7 +2955,7 @@ app.post("/api/calls", requireAuth as any, async (req, res) => {
       });
   }
 
-  const newCallId = `call-${Date.now()}`;
+  const newCallId = newId("call");
   let transcription: string;
   let summary: string;
 
@@ -3485,7 +3490,7 @@ app.post(
     const reusableId =
       existing?.status === "more_info"
         ? existing.id
-        : `verification-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+        : newId("verification");
     const request = {
       id: reusableId,
       doctorId: authUser.id,
@@ -4181,7 +4186,7 @@ app.post(
       }
     }
     const message: StoredChatMessage = {
-      id: `msg-${Date.now()}`,
+      id: newId("msg"),
       senderId: authUser.id,
       senderRole: authUser.role,
       recipientDoctorId:
