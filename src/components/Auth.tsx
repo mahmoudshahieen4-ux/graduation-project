@@ -380,8 +380,8 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
               <button
                 onClick={() => handleQuickLogin(UserRole.DOCTOR)}
                 disabled={loading}
-              className="flex items-center justify-center py-1.5 px-2 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 text-xs rounded-lg transition-transform hover:-translate-y-0.5 disabled:opacity-50"
-            >
+                className="flex items-center justify-center py-1.5 px-2 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 text-xs rounded-lg transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+              >
               دخول كطبيب 🩺
             </button>
             <button
@@ -400,6 +400,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
             </button>
           </div>
         </div>
+        )}
 
         {/* المحتوى الرئيسي */}
         <div className="p-6">

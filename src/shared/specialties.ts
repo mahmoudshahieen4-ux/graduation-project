@@ -132,3 +132,8 @@ export function specialtiesMatch(a: string, b: string): boolean {
   const keyB = toSpecialtyKey(b);
   return keyA !== null && keyB !== null && keyA === keyB;
 }
+
+/**
+ * Alias for specialtiesMatch (used in server.ts)
+ */
+export const matchesSpecialty = specialtiesMatch;
