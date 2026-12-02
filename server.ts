@@ -2476,6 +2476,7 @@ app.post("/api/scans/raw", requireAuth as any, async (req, res) => {
         scanId: newScan.id,
         relatedEntity: "examination",
         relatedId: newScan.id,
+        eventKey: `${newScan.id}:doctor:${recipientDoctorId}`,
         details: {
           scanType: newScan.scanType,
           patientName: patient.name,
