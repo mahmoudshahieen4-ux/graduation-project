@@ -21,7 +21,8 @@ import {
   Maximize2,
   Minimize2,
   MessageCircle,
-  Bell as BellIcon
+  Bell as BellIcon,
+  ChevronRight
 } from "lucide-react";
 import { useNotifications } from "../hooks/useNotifications";
 import PatientDoctorChat from "./PatientDoctorChat";
@@ -240,38 +241,39 @@ export default function PatientView({ user }: PatientViewProps) {
   /*  UI                                                                 */
   /* ------------------------------------------------------------------ */
   return (
-    <div className="min-h-screen bg-[#F5F8FA] text-right font-sans" dir="rtl">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50/40 via-white to-teal-50/40 text-right font-sans" dir="rtl">
       <div className="max-w-[1400px] mx-auto p-6 flex flex-col lg:flex-row gap-6">
         {/* ============================= SIDEBAR ============================= */}
-        <aside className="lg:w-72 shrink-0 space-y-4">
-          {/* brand header */}
-          <div className="bg-[#0F2A43] text-white rounded-3xl p-5 relative overflow-hidden shadow-sm">
-            <div className="absolute -left-6 -top-6 w-24 h-24 rounded-full bg-[#0FA3A3]/20" />
-            <div className="relative flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-[#0FA3A3]/20 border border-[#0FA3A3]/40 flex items-center justify-center">
-                <Activity className="w-5 h-5 text-[#5FE1D8]" />
+        <aside className="lg:w-72 shrink-0 space-y-4 animate-slide-in">
+          {/* brand header - Enhanced */}
+          <div className="bg-gradient-to-br from-[#0F2A43] via-[#0F2A43] to-[#0d3a5c] text-white rounded-3xl p-6 relative overflow-hidden card-shadow-lg group hover:shadow-2xl transition-all duration-300">
+            <div className="absolute -left-6 -top-6 w-28 h-28 rounded-full bg-[#0FA3A3]/20 group-hover:bg-[#0FA3A3]/30 transition-colors animate-pulse" />
+            <div className="absolute -right-8 -bottom-8 w-32 h-32 rounded-full bg-teal-500/10 blur-2xl" />
+            <div className="relative flex items-center gap-3 mb-5">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0FA3A3]/30 to-teal-500/30 border border-[#0FA3A3]/50 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
+                <Activity className="w-6 h-6 text-[#5FE1D8] animate-pulse" />
               </div>
               <div>
                 <h1 className="font-black text-sm leading-tight">مركز التنبؤ الطبي المتكامل</h1>
-                <p className="text-[10px] text-white/60 mt-0.5">منصتك الرقمية للتشخيص والمتابعة</p>
+                <p className="text-[10px] text-white/70 mt-1 font-semibold">منصتك الرقمية للتشخيص والمتابعة</p>
               </div>
             </div>
-            <div className="relative grid grid-cols-2 gap-2 mt-4">
-              <div className="bg-white/10 rounded-2xl p-2.5 text-center">
-                <span className="text-[10px] text-white/60 block font-bold">فحوصاتك</span>
-                <span className="text-lg font-extrabold font-mono text-[#5FE1D8]">{scansList.length}</span>
+            <div className="relative grid grid-cols-2 gap-3">
+              <div className="glass-teal bg-white/15 backdrop-blur-sm rounded-2xl p-3 text-center hover:bg-white/20 transition-all duration-300 hover:scale-105 cursor-default">
+                <span className="text-[10px] text-white/70 block font-bold mb-1">فحوصاتك</span>
+                <span className="text-xl font-black font-mono text-[#5FE1D8] drop-shadow-lg">{scansList.length}</span>
               </div>
-              <div className="bg-white/10 rounded-2xl p-2.5 text-center">
-                <span className="text-[10px] text-white/60 block font-bold">تقارير منتهية</span>
-                <span className="text-lg font-extrabold font-mono text-emerald-300">
+              <div className="glass-teal bg-white/15 backdrop-blur-sm rounded-2xl p-3 text-center hover:bg-white/20 transition-all duration-300 hover:scale-105 cursor-default">
+                <span className="text-[10px] text-white/70 block font-bold mb-1">تقارير منتهية</span>
+                <span className="text-xl font-black font-mono text-emerald-300 drop-shadow-lg">
                   {scansList.filter((s) => s.status === ScanStatus.COMPLETED).length}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* nav */}
-          <nav className="bg-white border border-slate-200 rounded-3xl p-2.5 space-y-1.5 shadow-xs">
+          {/* nav - Enhanced */}
+          <nav className="bg-white border border-slate-200/80 rounded-3xl p-3 space-y-2 card-shadow-md animate-slide-in" style={{animationDelay: '0.1s'}}>
             <SidebarButton
               icon={<ScanLine className="w-4 h-4" />}
               label="فحص جديد"
@@ -300,23 +302,25 @@ export default function PatientView({ user }: PatientViewProps) {
             />
           </nav>
 
-          {/* patient mini card */}
+          {/* patient mini card - Enhanced */}
           <button
             onClick={() => setActiveTab("profile")}
-            className="w-full bg-white border border-slate-200 rounded-3xl p-4 flex items-center gap-3 text-right shadow-xs hover:border-[#0FA3A3]/40 transition"
+            className="w-full bg-white border border-slate-200/80 rounded-3xl p-4 flex items-center gap-3 text-right card-shadow-md hover:card-shadow-lg hover:border-blue-300/50 transition-all duration-300 group animate-slide-in"
+            style={{animationDelay: '0.2s'}}
           >
-            <div className="w-12 h-12 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center shrink-0">
+            <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 group-hover:border-blue-300 transition-colors shadow-sm">
               {avatarUrl ? (
                 <img src={avatarUrl} className="w-full h-full object-cover" alt="صورة المريض" />
               ) : (
-                <UserIcon className="w-5 h-5 text-slate-400" />
+                <UserIcon className="w-6 h-6 text-slate-400" />
               )}
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-extrabold text-slate-800 truncate">{editablePatient.name || user.name}</p>
-              <p className="text-[10px] text-slate-400">{editablePatient.age || "—"} عاماً</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-black text-slate-800 truncate group-hover:text-blue-600 transition-colors">{editablePatient.name || user.name}</p>
+              <p className="text-[11px] text-slate-500 font-semibold">{editablePatient.age || "—"} عاماً</p>
             </div>
-                    </button>
+            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-blue-500 group-hover:-translate-x-1 transition-all shrink-0" />
+          </button>
           <PatientNotificationBell
             unreadCount={unreadCount}
             showPanel={showPatientNotificationPanel}
@@ -325,9 +329,8 @@ export default function PatientView({ user }: PatientViewProps) {
           />
         </aside>
 
-        {/* ============================= MAIN ============================= */}
-        <main className="flex-1 min-w-0 space-y-6">
-          {activeTab === "profile" && (
+        {/* ============================= MAIN - Enhanced ============================= */}
+        <main className="flex-1 min-w-0 space-y-6 animate-fade-in">{activeTab === "profile" && (
             <ProfileTab
               avatarUrl={avatarUrl}
               avatarInputRef={avatarInputRef}
@@ -454,15 +457,16 @@ export default function PatientView({ user }: PatientViewProps) {
         </main>
       </div>
 
-      {/* ============================= FLOATING CHATBOT LAUNCHER ============================= */}
+      {/* ============================= FLOATING CHATBOT LAUNCHER - Enhanced ============================= */}
       <button
         onClick={() => setIsChatOpen(true)}
-        className="fixed bottom-6 left-6 z-40 w-16 h-16 rounded-full bg-[#0F2A43] shadow-lg shadow-[#0F2A43]/30 flex items-center justify-center group"
+        className="fixed bottom-6 left-6 z-40 w-16 h-16 rounded-2xl bg-gradient-to-br from-[#0F2A43] to-[#0d3a5c] shadow-2xl shadow-blue-900/40 flex items-center justify-center group hover:scale-110 transition-all duration-300 btn-hover-lift animate-glow"
         aria-label="فتح دكتورك الشخصي"
       >
-        <span className="absolute inset-0 rounded-full bg-[#0FA3A3]/40 animate-ping" />
-        <span className="relative w-full h-full rounded-full bg-gradient-to-br from-[#0FA3A3] to-[#0F2A43] flex items-center justify-center border-2 border-white/20">
-          <Bot className="w-7 h-7 text-white" />
+        <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[#0FA3A3] to-teal-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-sm" />
+        <span className="absolute inset-0 rounded-2xl bg-[#0FA3A3]/30 animate-ping" />
+        <span className="relative w-full h-full rounded-2xl bg-gradient-to-br from-[#0FA3A3] to-teal-500 flex items-center justify-center border-2 border-white/20 shadow-inner">
+          <Bot className="w-8 h-8 text-white drop-shadow-lg" />
         </span>
       </button>
 
@@ -524,16 +528,26 @@ function SidebarButton({
   return (
     <button
       onClick={onClick}
-      className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl text-xs font-extrabold transition-colors ${
-        active ? "bg-[#0FA3A3]/10 text-[#0F8F8F]" : "text-slate-600 hover:bg-slate-50"
+      className={`w-full flex items-center justify-between gap-2.5 px-4 py-3.5 rounded-2xl text-xs font-black transition-all duration-300 cursor-pointer group ${
+        active 
+          ? "bg-gradient-to-r from-blue-500/15 to-teal-500/15 text-blue-700 shadow-md shadow-blue-500/10 border border-blue-200/50" 
+          : "text-slate-600 hover:bg-slate-50 hover:text-blue-600 hover:scale-105 active:scale-100"
       }`}
     >
-      <span className="flex items-center gap-2">
-        {icon}
+      <span className="flex items-center gap-2.5">
+        <span className={`${active ? 'text-blue-600' : 'text-slate-400 group-hover:text-blue-500'} transition-colors`}>
+          {icon}
+        </span>
         {label}
       </span>
       {badge && (
-        <span className="text-[9px] px-2 py-0.5 rounded-full bg-[#0F2A43] text-white font-mono">{badge}</span>
+        <span className={`text-[9px] px-2.5 py-1 rounded-full font-black ${
+          active 
+            ? "bg-blue-600 text-white shadow-sm" 
+            : "bg-slate-200 text-slate-700"
+        }`}>
+          {badge}
+        </span>
       )}
     </button>
   );
@@ -556,71 +570,76 @@ function ProfileTab({
 }: any) {
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row items-center gap-5">
-          <div className="relative shrink-0">
-            <div className="w-24 h-24 rounded-3xl overflow-hidden border-2 border-slate-200 bg-slate-100 flex items-center justify-center">
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-8 card-shadow-lg hover:shadow-xl transition-all duration-300">
+        <div className="flex flex-col sm:flex-row items-center gap-6">
+          <div className="relative shrink-0 group">
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-teal-500 rounded-3xl blur-xl opacity-30 group-hover:opacity-50 transition-opacity"></div>
+            <div className="relative w-28 h-28 rounded-3xl overflow-hidden border-4 border-white bg-slate-100 flex items-center justify-center shadow-2xl">
               {avatarUrl ? (
                 <img src={avatarUrl} className="w-full h-full object-cover" alt="صورة المريض" />
               ) : (
-                <Camera className="w-8 h-8 text-slate-300" />
+                <Camera className="w-10 h-10 text-slate-300" />
               )}
             </div>
             <button
               onClick={() => avatarInputRef.current?.click()}
-              className="absolute -bottom-1.5 -left-1.5 w-8 h-8 rounded-full bg-[#0FA3A3] text-white flex items-center justify-center shadow-md hover:bg-[#0F8F8F]"
+              className="absolute -bottom-2 -left-2 w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-teal-500 text-white flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-300 cursor-pointer"
+              aria-label="تغيير الصورة الشخصية"
             >
-              <Pencil className="w-3.5 h-3.5" />
+              <Pencil className="w-4 h-4" />
             </button>
             <input ref={avatarInputRef} type="file" accept="image/*" onChange={onAvatarChange} className="hidden" />
           </div>
 
           <div className="flex-1 text-center sm:text-right w-full">
-            <h2 className="text-lg font-black text-slate-800">{editablePatient.name}</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h2 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-600">{editablePatient.name}</h2>
+            <p className="text-sm text-slate-500 mt-1 font-semibold">
               {editablePatient.age || "—"} عاماً • {editablePatient.gender || "غير محدد"}
             </p>
             {!avatarUrl && (
-              <p className="text-[11px] text-[#0F8F8F] bg-[#0FA3A3]/10 border border-[#0FA3A3]/30 rounded-xl px-3 py-2 mt-3 inline-block">
+              <p className="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded-2xl px-4 py-2.5 mt-4 inline-block font-semibold shadow-sm">
                 أضف صورتك الشخصية لإكمال ملفك الطبي 👆
               </p>
             )}
           </div>
 
-          <div className="flex sm:flex-col gap-2 shrink-0">
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2 text-center">
-              <span className="text-[10px] text-slate-500 block font-bold">فحوصات</span>
-              <span className="font-mono font-extrabold text-slate-800">{scansCount}</span>
+          <div className="flex sm:flex-col gap-3 shrink-0">
+            <div className="glass-blue px-5 py-3 rounded-2xl text-center card-shadow-md hover:scale-105 transition-transform cursor-default">
+              <span className="text-[11px] text-slate-500 block font-bold mb-1">فحوصات</span>
+              <span className="font-mono font-black text-xl text-blue-600">{scansCount}</span>
             </div>
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2 text-center">
-              <span className="text-[10px] text-slate-500 block font-bold">ملفات</span>
-              <span className="font-mono font-extrabold text-slate-800">{filesCount}</span>
+            <div className="glass-teal px-5 py-3 rounded-2xl text-center card-shadow-md hover:scale-105 transition-transform cursor-default">
+              <span className="text-[11px] text-slate-500 block font-bold mb-1">ملفات</span>
+              <span className="font-mono font-black text-xl text-teal-600">{filesCount}</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-extrabold text-slate-800 text-sm">البيانات الشخصية</h3>
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-8 card-shadow-lg hover:shadow-xl transition-all duration-300">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="font-black text-slate-800 text-lg flex items-center gap-2">
+            <UserIcon className="w-5 h-5 text-blue-500" />
+            البيانات الشخصية
+          </h3>
           {isEditing ? (
             <button
               onClick={onSave}
-              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-xl"
+              className="inline-flex items-center gap-2 text-sm font-black text-white bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 px-5 py-2.5 rounded-2xl shadow-md hover:shadow-lg transition-all duration-300 btn-hover-lift"
             >
-              <Check className="w-3.5 h-3.5" /> حفظ
+              <Check className="w-4 h-4" /> حفظ التعديلات
             </button>
           ) : (
             <button
               onClick={() => setIsEditing(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-600 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl"
+              className="inline-flex items-center gap-2 text-sm font-black text-slate-700 bg-slate-100 hover:bg-slate-200 px-5 py-2.5 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <Pencil className="w-3.5 h-3.5" /> تعديل
+              <Pencil className="w-4 h-4" /> تعديل البيانات
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <Field label="الاسم" defaultValue={editablePatient.name} inputRef={patientNameRef} disabled={!isEditing} />
           <Field
             label="العمر"
@@ -639,15 +658,20 @@ function ProfileTab({
 
 function Field({ label, defaultValue, inputRef, disabled, type = "text" }: any) {
   return (
-    <label className="space-y-1.5 text-xs text-slate-500 font-bold block">
-      {label}
+    <label className="space-y-2 text-sm text-slate-600 font-bold block group">
+      <span className="flex items-center gap-1.5">
+        {label}
+        {!disabled && <span className="text-blue-500">*</span>}
+      </span>
       <input
         ref={inputRef}
         defaultValue={defaultValue}
         type={type}
         disabled={disabled}
-        className={`w-full rounded-2xl border px-4 py-3 text-sm ${
-          disabled ? "border-slate-100 bg-slate-50 text-slate-500" : "border-slate-200 bg-white text-slate-800"
+        className={`w-full rounded-2xl border px-4 py-3.5 text-sm font-semibold transition-all duration-300 ${
+          disabled 
+            ? "border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed" 
+            : "border-slate-300 bg-white text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 hover:border-blue-400"
         }`}
       />
     </label>
