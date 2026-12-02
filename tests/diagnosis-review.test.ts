@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attachDiagnosisReviews, type DiagnosisReview } from "../src/security/diagnosis-review.ts";
-import { Severity } from "../src/types.ts";
+import { attachDiagnosisReviews } from "../src/security/diagnosis-review.ts";
+import { Severity, type DiagnosisReview } from "../src/types.ts";
 
 const originalResult = {
   diagnosis: "Original AI assessment",

@@ -1,7 +1,5 @@
 import type express from "express";
-import { UserRole } from "../src/types";
-import type { MedicalScan } from "../src/types";
-import type { DiagnosisReview } from "../src/security/diagnosis-review";
+import { UserRole, type MedicalScan, type DiagnosisReview } from "../src/types";
 
 /**
  * Everything this module needs from server.ts is injected, so it does not

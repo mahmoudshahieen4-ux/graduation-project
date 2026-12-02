@@ -275,10 +275,11 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       });
 
       if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(
-        errorData.error || "فشلت عملية حفظ التعديلات المقترحة على الخادم."
-      );
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.error || "فشلت عملية حفظ التعديلات المقترحة على الخادم."
+        );
+      }
 
       pushToast("تم حفظ التقرير الطبي بنجاح.", "success");
       await fetchDashboardData(true);

@@ -1,17 +1,6 @@
-import type { DiagnosticResult } from "../types";
+import type { DiagnosticResult, DiagnosisReview } from "../types";
 
-export type DiagnosisReviewStatus = "approved" | "rejected";
-
-export interface DiagnosisReview {
-  id: string;
-  scanId: string;
-  patientId: string;
-  reviewerId: string;
-  reviewerName: string;
-  status: DiagnosisReviewStatus;
-  result: DiagnosticResult;
-  reviewedAt: string;
-}
+export type DiagnosisReviewStatus = "approved" | "rejected" | "additional_information_required";
 
 export function attachDiagnosisReviews<T extends { id: string; approvalStatus?: string }>(
   scan: T,

@@ -19,11 +19,11 @@ import {
   ChatMessage,
   VoiceCallRecord,
   DiagnosticResult,
+  DiagnosisReview,
 } from "./src/types";
 import { canAccessCall, canAccessPatient } from "./src/security/access-control";
 import {
   attachDiagnosisReviews,
-  type DiagnosisReview,
 } from "./src/security/diagnosis-review";
 import {
   resolveDemoEnabled,
@@ -1468,8 +1468,6 @@ async function createNotification(
     doctorId: notification.doctorId,
     scanId: notification.scanId,
     diagnosisReviewId: notification.diagnosisReviewId,
-    // Read/unread status (default: false)
-    read: false,
     // Additional structured details
     details: notification.details || {},
     // For backward compatibility with existing JSON format
@@ -2201,6 +2199,10 @@ app.put(
       severity,
       recommendations,
       approvalStatus,
+      medicalObservations,
+      doctorNotes,
+      additionalTests,
+      prescriptionReference,
     } = req.body || {};
     const reviewStatus =
       approvalStatus === undefined ? "approved" : approvalStatus;
@@ -2245,6 +2247,10 @@ app.put(
       reviewerName: authUser.name,
       status: reviewStatus,
       result,
+      medicalObservations: typeof medicalObservations === "string" ? medicalObservations.trim() : undefined,
+      doctorNotes: typeof doctorNotes === "string" ? doctorNotes.trim() : undefined,
+      additionalTests: Array.isArray(additionalTests) ? additionalTests : undefined,
+      prescriptionReference: typeof prescriptionReference === "string" ? prescriptionReference.trim() : undefined,
       reviewedAt: await nextDiagnosisReviewTimestamp(existingScan.id),
     };
 
@@ -2264,20 +2270,20 @@ app.put(
       let detailedMessage = `${authUser.name} ${reviewStatus === "approved" ? "اعتمد التقرير الطبي" : "رفض التقرير الأولي"} للتشخيص: ${result.diagnosis}.`;
 
       // Add observations and notes if available
-      if (result.medicalObservations) {
-        detailedMessage += ` ملاحظات الطبيب: ${result.medicalObservations}.`;
+      if (review.medicalObservations) {
+        detailedMessage += ` ملاحظات الطبيب: ${review.medicalObservations}.`;
       }
-      if (result.doctorNotes) {
-        detailedMessage += ` ملاحظات إضافية: ${result.doctorNotes}.`;
+      if (review.doctorNotes) {
+        detailedMessage += ` ملاحظات إضافية: ${review.doctorNotes}.`;
       }
       if (result.recommendations && result.recommendations.length > 0) {
         detailedMessage += ` التوصيات: ${result.recommendations.join(" | ")}.`;
       }
-      if (result.additionalTests && result.additionalTests.length > 0) {
-        detailedMessage += ` فحوصات إضافية مطلوبة: ${result.additionalTests.join(", ")}.`;
+      if (review.additionalTests && review.additionalTests.length > 0) {
+        detailedMessage += ` فحوصات إضافية مطلوبة: ${review.additionalTests.join(", ")}.`;
       }
-      if (result.prescriptionReference) {
-        detailedMessage += ` مرجع وصفة: ${result.prescriptionReference}.`;
+      if (review.prescriptionReference) {
+        detailedMessage += ` مرجع وصفة: ${review.prescriptionReference}.`;
       }
 
       // Create notification for the patient with full review details
@@ -2299,12 +2305,12 @@ app.put(
           doctorSpecialty: physicianSpecialty,
           originalDiagnosis: result.diagnosis,
           physicianDecision: reviewStatus,
-          medicalObservations: result.medicalObservations,
-          doctorNotes: result.doctorNotes,
+          medicalObservations: review.medicalObservations,
+          doctorNotes: review.doctorNotes,
           recommendations: result.recommendations,
-          additionalTests: result.additionalTests,
-          prescriptionReference: result.prescriptionReference,
-          reviewDate: reviewedAt,
+          additionalTests: review.additionalTests,
+          prescriptionReference: review.prescriptionReference,
+          reviewDate: review.reviewedAt,
         },
       });
       if (
@@ -2434,17 +2440,30 @@ app.post("/api/scans/raw", requireAuth as any, async (req, res) => {
     doctorName: authUser.role === UserRole.DOCTOR ? authUser.name : undefined,
     scanType: scanType as ScanType,
     specialty,
+    imageUrl,
+    uploadedAt: new Date().toISOString(),
+    status: ScanStatus.PENDING,
+    kind: scanType === ScanType.XRAY || scanType === ScanType.MRI || scanType === ScanType.CT ? "xray" : "lab",
+    approvalStatus: "pending",
   };
 
-  // Notify the assigned doctor about the new scan
+  // Save the scan first
+  if (mongoEnabled) {
+    await MedicalScanModel.create(newScan);
+  } else {
+    scans.unshift(newScan);
+    persistJson(scansFile, scans);
+  }
+
+  // Then notify the assigned doctor about the new scan
   try {
     const assignedDoctorIds: string[] = patient.assignedDoctorIds || [];
     const recipientDoctorId = assignedDoctorIds[0]; // Notify first assigned doctor
     if (recipientDoctorId) {
       await createNotification(recipientDoctorId, {
         type: "upload",
-        title: "تم إنشاء فحص جديد",
-        message: `تم حفظ تقييم Gemini الأولي بانتظار مراجعة الطبيب، ولم يُعتمد كتقرير طبي بعد.`,
+        title: "تم رفع فحص جديد",
+        message: `تم رفع فحص ${newScan.scanType} جديد للمريض ${patient.name} بانتظار المراجعة.`,
         patientId: patient.id,
         doctorId: authUser.id,
         scanId: newScan.id,
@@ -2460,21 +2479,6 @@ app.post("/api/scans/raw", requireAuth as any, async (req, res) => {
     console.error("Failed to create scan notification:", error);
   }
 
-  // Set scan kind, status, and approval status based on scan type
-  newScan.kind =
-    scanType === ScanType.XRAY ||
-    scanType === ScanType.MRI ||
-    scanType === ScanType.CT
-      ? "xray"
-      : "lab";
-  newScan.approvalStatus = "pending";
-
-  if (mongoEnabled) {
-    await MedicalScanModel.create(newScan);
-  } else {
-    scans.unshift(newScan);
-    persistJson(scansFile, scans);
-  }
   await createAuditLog(
     req,
     authUser,
