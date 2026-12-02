@@ -4073,6 +4073,23 @@ app.post(
       conv.messages.push(message);
     }
 
+    // T2.6: Notify doctor when patient sends a new message
+    if (authUser.role === UserRole.PATIENT && recipientDoctorId) {
+      try {
+        await createNotification(recipientDoctorId, {
+          type: "message",
+          title: "رسالة جديدة من مريض",
+          message: `أرسل ${authUser.name} رسالة جديدة`,
+          patientId,
+          relatedEntity: "conversation",
+          relatedId: patientId,
+          eventKey: message.id,
+        });
+      } catch (error) {
+        console.error("Failed to create message notification:", error);
+      }
+    }
+
     if (
       !(await auditChangeOrRespond(
         req,
