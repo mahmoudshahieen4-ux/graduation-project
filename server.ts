@@ -1137,8 +1137,55 @@ function publicUser(user: any) {
 // Authentication Endpoints
 // ==========================================
 
-app.post("/api/auth/login", async (req, res) => {
-  const { email, password } = req.body;
+// T3.3: Rate limit for login (10 attempts per 15 minutes per IP)
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: "تجاوزت الحد المسموح من محاولات تسجيل الدخول. حاول لاحقاً." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// T3.3: Rate limit for registration (5 accounts per hour per IP)
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: { error: "تجاوزت الحد المسموح من عمليات التسجيل. حاول لاحقاً." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// T3.3: Rate limit for AI diagnosis (10 per hour per user)
+const diagnoseLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => {
+    const authUser = (req as any).authUser;
+    return authUser?.id || req.ip;
+  },
+  message: { error: "تجاوزت الحد المسموح من طلبات التشخيص. حاول لاحقاً." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// T3.3: Rate limit for chat (60 messages per hour per user)
+const chatLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 60,
+  keyGenerator: (req) => {
+    const authUser = (req as any).authUser;
+    return authUser?.id || req.ip;
+  },
+  message: { error: "تجاوزت الحد المسموح من رسائل الدردشة. حاول لاحقاً." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.post("/api/auth/login", loginLimiter, async (req, res) => {
+  // T3.3: Normalize email
+  const { email: rawEmail, password } = req.body;
+  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+  
   if (!email || !password) {
     return res
       .status(400)
@@ -1177,10 +1224,10 @@ app.get("/api/config", (req, res) => {
   });
 });
 
-app.post("/api/auth/register", async (req, res) => {
+app.post("/api/auth/register", registerLimiter, async (req, res) => {
   const {
     name,
-    email,
+    email: rawEmail,
     password,
     role,
     age,
@@ -1189,11 +1236,23 @@ app.post("/api/auth/register", async (req, res) => {
     specialty,
     specialtyLabel,
   } = req.body;
+  
+  // T3.3: Normalize email
+  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+  
   if (!name || !email || !password || !role) {
     return res
       .status(400)
       .json({ error: "يرجى تعبئة جميع الحقول المطلوبة للتسجيل." });
   }
+  
+  // T3.3: Password policy - minimum 10 characters
+  if (typeof password !== "string" || password.length < 10) {
+    return res
+      .status(400)
+      .json({ error: "كلمة المرور يجب أن تكون 10 أحرف على الأقل." });
+  }
+  
   if (!Object.values(UserRole).includes(role as UserRole)) {
     return res.status(400).json({ error: "نوع الحساب غير صالح." });
   }
@@ -2493,7 +2552,7 @@ app.post("/api/scans/raw", requireAuth as any, async (req, res) => {
   res.status(201).json(newScan);
 });
 
-app.post("/api/diagnose", requireAuth as any, async (req, res) => {
+app.post("/api/diagnose", requireAuth as any, diagnoseLimiter, async (req, res) => {
   const { patientId, scanType, imageUrl, specialty } = req.body || {};
   const authUser = (req as express.Request & { authUser?: any }).authUser;
   if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
@@ -2749,7 +2808,7 @@ app.post("/api/diagnose", requireAuth as any, async (req, res) => {
 // Medical Interactive Chatbot Endpoint
 // ==========================================
 
-app.post("/api/chat", requireAuth as any, async (req, res) => {
+app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
   const { messages, activeScanResult } = req.body;
   const authUser = (req as express.Request & { authUser?: any }).authUser;
   if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
