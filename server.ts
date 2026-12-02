@@ -1435,19 +1435,25 @@ async function createNotification(
   notification: Omit<
     any,
     "id" | "recipientId" | "createdAt" | "read" | "dedupeKey"
-  >,
+  > & { eventKey?: string },
 ) {
   if (notification.type !== "verification") {
     const recipient = await findUserById(recipientId);
     if (recipient?.role === UserRole.DOCTOR && !isDoctorApproved(recipient))
       return null;
   }
-  // Build dedupe key from type + related entities to prevent duplicates
-  const dedupeKeyParts: string[] = [notification.type];
-  if (notification.relatedEntity)
-    dedupeKeyParts.push(notification.relatedEntity);
-  if (notification.relatedId) dedupeKeyParts.push(notification.relatedId);
-  const dedupeKey = `${recipientId}:${dedupeKeyParts.join(":")}`;
+  // Build dedupe key from eventKey if provided, or type + related entities
+  let dedupeKey: string;
+  if (notification.eventKey) {
+    dedupeKey = `${recipientId}:${notification.eventKey}`;
+  } else {
+    const dedupeKeyParts: string[] = [notification.type];
+    if (notification.relatedEntity)
+      dedupeKeyParts.push(notification.relatedEntity);
+    if (notification.relatedId) dedupeKeyParts.push(notification.relatedId);
+    if (notification.diagnosisReviewId) dedupeKeyParts.push(notification.diagnosisReviewId);
+    dedupeKey = `${recipientId}:${dedupeKeyParts.join(":")}`;
+  }
   const existing = mongoEnabled
     ? await NotificationModel.findOne({ dedupeKey }).lean()
     : notifications.find((item) => item.dedupeKey === dedupeKey);
@@ -2289,6 +2295,7 @@ app.put(
       // Create notification for the patient with full review details
       await createNotification(existingScan.patientId, {
         type: reviewStatus === "approved" ? "approval" : "rejection",
+        eventKey: `${review.id}:patient`,
         title:
           reviewStatus === "approved"
             ? "تم اعتماد تقريرك الطبي"
