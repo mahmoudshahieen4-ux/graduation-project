@@ -27,11 +27,15 @@ export async function apiClient(
 
   const response = await fetch(input, { ...init, headers });
 
-  // T3.1: Handle 401 globally - token expired
+  // T3.1: Handle 401 globally - token expired/invalid
+  // Only redirect if we actually sent a token (user was logged in)
   if (response.status === 401 && !init?.skipAuth) {
-    localStorage.removeItem("med_token");
-    localStorage.removeItem("med_user");
-    window.location.href = "/";
+    const hadToken = localStorage.getItem("med_token");
+    if (hadToken) {
+      localStorage.removeItem("med_token");
+      localStorage.removeItem("med_user");
+      window.location.href = "/";
+    }
   }
 
   return response;

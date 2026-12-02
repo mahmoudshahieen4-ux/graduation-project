@@ -1,6 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { User, UserRole } from "./types";
 import { getSocket, setSocketAuthToken } from "./lib/socket";
+import { api } from "./lib/api";
 const Auth = lazy(() => import("./components/Auth"));
 const DoctorDashboard = lazy(() => import("./components/DoctorDashboard"));
 const PatientView = lazy(() => import("./components/PatientView"));
@@ -22,11 +23,7 @@ export default function App() {
         setUser(parsedUser);
         setToken(savedToken);
         setSocketAuthToken(savedToken); // T2.9: Set socket token on load
-        fetch("/api/auth/me", {
-          headers: {
-            Authorization: `Bearer ${savedToken}`,
-          },
-        })
+        api.get("/api/auth/me")
           .then(async response => {
             // T2.9: Handle 401 unauthorized by logging out
             if (response.status === 401) {
@@ -50,7 +47,7 @@ export default function App() {
     const socket = getSocket();
     const refreshDoctorProfile = async () => {
       try {
-        const response = await fetch("/api/auth/me");
+        const response = await api.get("/api/auth/me");
         if (!response.ok) throw new Error("تعذر تحديث حالة اعتماد الطبيب.");
         const currentUser = await response.json() as User;
         setUser(currentUser);

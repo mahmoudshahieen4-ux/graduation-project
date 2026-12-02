@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { z } from "zod"; // للتثبيت: npm install zod
 import { UserRole, User as AppUser } from "../types";
+import { api } from "../lib/api";
 
 // ------------------- دوال الـ API -------------------
 const API_BASE_ENV =
@@ -44,20 +45,14 @@ const SPECIALTY_SUGGESTIONS = [
 const API_BASE = API_BASE_ENV && API_BASE_ENV.trim() !== "" ? API_BASE_ENV : "";
 
 
+// Use secure api client from lib/api.ts
 async function apiRequest<T>(
   endpoint: string,
   method: "POST" = "POST",
   body: any,
   signal?: AbortSignal
 ): Promise<T> {
-  const url = API_BASE ? `${API_BASE}${endpoint}` : endpoint;
-
-  const response = await fetch(url, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+  const response = await api.post(endpoint, body, { signal, skipAuth: true });
 
   // قراءة النص أولاً لتحديد هل هو JSON أم HTML/صفحة
   const text = await response.text();
@@ -77,7 +72,7 @@ async function apiRequest<T>(
     // إذا كان الرد HTML فهذا يعني أن الـ API غير صحيح/غير مشغول
     if (text && text.includes("<html")) {
       throw new Error(
-        `الخادم لم يرجع JSON. تأكد أن الـ backend يعمل ويعرف مسار ${endpoint}. (URL: ${url})`
+        `الخادم لم يرجع JSON. تأكد أن الـ backend يعمل ويعرف مسار ${endpoint}.`
       );
     }
 
@@ -88,7 +83,7 @@ async function apiRequest<T>(
     // حتى لو response.ok=true لكن النص ليس JSON
     if (text && text.includes("<html")) {
       throw new Error(
-        `الخادم لم يرجع JSON (HTML بدلًا منه). تأكد من ضبط VITE_API_BASE أو تشغيل backend. (URL: ${url})`
+        `الخادم لم يرجع JSON (HTML بدلًا منه). تأكد من تشغيل backend. (${endpoint})`
       );
     }
     throw new Error("الاستجابة لم تكن JSON صالحاً.");
@@ -187,7 +182,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
 
   // T2.9: Fetch demo enabled config on mount
   useEffect(() => {
-    fetch("/api/config")
+    api.get("/api/config", { skipAuth: true })
       .then(res => res.json())
       .then(config => {
         setDemoEnabled(config.demoEnabled === true);
