@@ -36,6 +36,7 @@ import {
 import { parseGeminiAnalysis } from "./src/security/gemini-analysis";
 import { registerPatientRecordRoutes } from "./routes/patientRecords";
 import { matchesSpecialty, SPECIALTY_KEYS } from "./src/shared/specialties";
+import { validateImageUpload, validateDocumentUpload, validateAudioUpload } from "./src/security/file-validation";
 
 dotenv.config({ quiet: true, override: false });
 
@@ -2472,6 +2473,13 @@ app.post("/api/scans/raw", requireAuth as any, async (req, res) => {
       .status(400)
       .json({ error: "معلومات الملف ناقصة، يرجى اختيار ملف وتحديد نوعه." });
   }
+  
+  // T3.4: Validate image upload with magic bytes
+  const validation = await validateImageUpload(imageUrl, 10);
+  if (!validation.valid) {
+    return res.status(400).json({ error: validation.error });
+  }
+  
   if (
     typeof specialty !== "string" ||
     !(SPECIALTY_KEYS as readonly string[]).includes(specialty)
@@ -3336,18 +3344,25 @@ app.get(
   },
 );
 
-function isAllowedVerificationDocument(
+// T3.4: Validate verification document with magic bytes
+async function isAllowedVerificationDocument(
   name: string,
   mimeType: string,
   dataUrl: string,
-): boolean {
+): Promise<boolean> {
   if (!["application/pdf", "image/jpeg", "image/png"].includes(mimeType))
     return false;
   if (!name?.trim() || !dataUrl.startsWith(`data:${mimeType};base64,`))
     return false;
-  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-  if (!base64 || base64.length > 11 * 1024 * 1024) return false;
-  return true;
+  
+  // T3.4: Use file validation with magic bytes for documents/images
+  if (mimeType === "application/pdf") {
+    const result = await validateDocumentUpload(dataUrl, 8);
+    return result.valid;
+  } else {
+    const result = await validateImageUpload(dataUrl, 8);
+    return result.valid;
+  }
 }
 
 async function findDoctorVerificationById(id: string): Promise<any | null> {
@@ -3434,14 +3449,15 @@ app.post(
     }
     if (
       documents.length > 5 ||
-      documents.some(
-        (document: any) =>
-          !isAllowedVerificationDocument(
+      (await Promise.all(
+        documents.map((document: any) =>
+          isAllowedVerificationDocument(
             document.name,
             document.mimeType,
             document.dataUrl,
-          ),
-      )
+          )
+        )
+      )).some((valid) => !valid)
     ) {
       return res
         .status(400)
