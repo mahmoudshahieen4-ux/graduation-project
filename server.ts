@@ -31,6 +31,7 @@ import {
 } from "./src/security/auth-config";
 import { parseGeminiAnalysis } from "./src/security/gemini-analysis";
 import { registerPatientRecordRoutes } from "./routes/patientRecords";
+import { matchesSpecialty, SPECIALTY_KEYS } from "./src/shared/specialties";
 
 dotenv.config({ quiet: true, override: false });
 
@@ -218,18 +219,6 @@ let specialties = [...defaultSpecialties];
 let notifications: any[] = [];
 let auditLogs: any[] = [];
 let doctorVerifications: any[] = [];
-
-const SPECIALTY_KEYS = [
-  "cardiology",
-  "pulmonology",
-  "orthopedics",
-  "neurology",
-  "dermatology",
-  "radiology",
-  "ophthalmology",
-  "gastroenterology",
-  "general",
-] as const;
 
 const specialtyKeyByLabel: Record<string, string> = {
   "القلب والأوعية الدموية": "cardiology",
@@ -1042,30 +1031,17 @@ function isScanAccessibleToDoctor(authUser: any, scan: any): boolean {
   if (authUser.role !== UserRole.DOCTOR) return true;
   if (!isDoctorApproved(authUser)) return false;
 
-  if (typeof scan.specialty === "string" && scan.specialty.trim()) {
-    if (authUser.specialty === scan.specialty) return true;
+  // For T2.5: Assigned doctor sees all scans of their patient
+  // Check if the scan belongs to a patient assigned to this doctor
+  if (scan.patientId) {
+    const patient = users.find((u) => u.id === scan.patientId && u.role === UserRole.PATIENT);
+    if (patient && (patient.assignedDoctorIds || []).includes(authUser.id)) {
+      return true;
+    }
   }
 
-  const doctorSpecialties = [
-    authUser.specialty,
-    ...(Array.isArray(authUser.specialties) ? authUser.specialties : []),
-  ]
-    .filter(Boolean)
-    .map(normalizeSpecialtyValue);
-
-  const scanSpecialties = [scan.specialty, scan.result?.recommendedSpecialty]
-    .filter(Boolean)
-    .map(normalizeSpecialtyValue);
-
-  return scanSpecialties.some((scanSpecialty) =>
-    doctorSpecialties.some(
-      (doctorSpecialty) =>
-        !!doctorSpecialty &&
-        !!scanSpecialty &&
-        (doctorSpecialty.includes(scanSpecialty) ||
-          scanSpecialty.includes(doctorSpecialty)),
-    ),
-  );
+  // Also allow access if specialty matches (key-based comparison)
+  return matchesSpecialty(scan.specialty, authUser.specialty);
 }
 
 async function requireAuth(
@@ -2712,12 +2688,10 @@ app.post("/api/diagnose", requireAuth as any, async (req, res) => {
       ? await UserModel.find({ role: UserRole.DOCTOR }).lean()
       : users.filter((u) => u.role === UserRole.DOCTOR);
     for (const doctor of matchingDoctors as any[]) {
-      const doctorSpecialty = String(doctor.specialty || "");
       if (
         isDoctorApproved(doctor) &&
         (patient.assignedDoctorIds || []).includes(doctor.id) &&
-        doctorSpecialty &&
-        String(result.recommendedSpecialty || "").includes(doctorSpecialty)
+        matchesSpecialty(newScan.specialty, doctor.specialty)
       ) {
         await createNotification(doctor.id, {
           type: "assignment",
