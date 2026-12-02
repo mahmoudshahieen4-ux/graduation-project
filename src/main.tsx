@@ -3,13 +3,8 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-const nativeFetch = window.fetch.bind(window);
-window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-  const token = localStorage.getItem("med_token");
-  const headers = new Headers(init?.headers);
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  return nativeFetch(input, { ...init, headers });
-};
+// T3.1: Removed window.fetch override - use src/lib/api.ts client instead
+// Security: Global override added Authorization to ALL requests including third-party
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

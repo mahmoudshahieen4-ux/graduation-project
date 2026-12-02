@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { Server as SocketIOServer } from "socket.io";
 import { GoogleGenAI } from "@google/genai";
+import { SignJWT, jwtVerify } from "jose";
 import {
   User,
   UserRole,
@@ -114,26 +115,24 @@ const httpServer = http.createServer(app);
 const io = new SocketIOServer(httpServer, {
   cors: { origin: "*" },
 });
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   const token = socket.handshake.auth?.token;
-  const payload = typeof token === "string" ? verifyToken(token) : null;
+  const payload = typeof token === "string" ? await verifyToken(token) : null;
   if (!payload) return next(new Error("Authentication required."));
 
-  findUserById(payload.sub)
-    .then((user) => {
-      if (!user) return next(new Error("Invalid user."));
-      socket.data.userId = user.id;
-      socket.data.userRole = user.role;
-      socket.data.userName = user.name;
-      socket.data.authExpiresAt = payload.exp;
-      Promise.resolve(socket.join(user.id))
-        .then(() => next())
-        .catch(next);
-    })
-    .catch((error) => {
-      console.error("Socket authentication failed.", error);
-      next(new Error("Authentication failed."));
-    });
+  try {
+    const user = await findUserById(payload.sub);
+    if (!user) return next(new Error("Invalid user."));
+    socket.data.userId = user.id;
+    socket.data.userRole = user.role;
+    socket.data.userName = user.name;
+    socket.data.authExpiresAt = payload.exp;
+    await socket.join(user.id);
+    next();
+  } catch (error) {
+    console.error("Socket authentication failed.", error);
+    next(new Error("Authentication failed."));
+  }
 });
 const ENV_PORT = process.env.PORT ? Number(process.env.PORT) : undefined;
 const CLI_PORT_INDEX = process.argv.indexOf("--port");
@@ -869,55 +868,35 @@ function base64Url(value: Buffer | string) {
     .replace(/\//g, "_");
 }
 
-function signToken(userId: string) {
-  const header = base64Url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const payload = base64Url(
-    JSON.stringify({
-      sub: userId,
-      exp: Math.floor(Date.now() / 1000) + 8 * 60 * 60,
-    }),
-  );
-  const signature = crypto
-    .createHmac("sha256", JWT_SECRET)
-    .update(`${header}.${payload}`)
-    .digest("base64")
-    .replace(/=/g, "")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_");
-  return `${header}.${payload}.${signature}`;
+// T3.1: Secure JWT implementation using jose library
+const JWT_SECRET_KEY = new TextEncoder().encode(JWT_SECRET);
+const JWT_ISSUER = "medical-diagnosis-system";
+const JWT_AUDIENCE = "medical-app";
+
+async function signToken(userId: string): Promise<string> {
+  const jti = crypto.randomUUID();
+  return await new SignJWT({ sub: userId })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuedAt()
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
+    .setJti(jti)
+    .setExpirationTime("60m") // T3.1: Reduced from 8 hours to 60 minutes
+    .sign(JWT_SECRET_KEY);
 }
 
-function verifyToken(token: string): { sub: string; exp: number } | null {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const signature = crypto
-    .createHmac("sha256", JWT_SECRET)
-    .update(`${parts[0]}.${parts[1]}`)
-    .digest("base64")
-    .replace(/=/g, "")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_");
-  const supplied = Buffer.from(parts[2]);
-  const expected = Buffer.from(signature);
-  if (
-    supplied.length !== expected.length ||
-    !crypto.timingSafeEqual(supplied, expected)
-  )
-    return null;
+async function verifyToken(token: string): Promise<{ sub: string; exp: number; jti: string } | null> {
   try {
-    const payload = JSON.parse(
-      Buffer.from(
-        parts[1].replace(/-/g, "+").replace(/_/g, "/"),
-        "base64",
-      ).toString("utf8"),
-    );
-    if (
-      !payload.sub ||
-      !payload.exp ||
-      payload.exp < Math.floor(Date.now() / 1000)
-    )
-      return null;
-    return payload;
+    const { payload } = await jwtVerify(token, JWT_SECRET_KEY, {
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
+    if (!payload.sub || typeof payload.sub !== "string") return null;
+    return {
+      sub: payload.sub,
+      exp: payload.exp || 0,
+      jti: payload.jti || "",
+    };
   } catch {
     return null;
   }
@@ -1048,7 +1027,7 @@ async function requireAuth(
 ) {
   const header = req.header("Authorization");
   const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
-  const payload = token ? verifyToken(token) : null;
+  const payload = token ? await verifyToken(token) : null;
   if (!payload)
     return res.status(401).json({ error: "يجب تسجيل الدخول أولاً." });
   const user = await findUserById(payload.sub);
@@ -1142,7 +1121,7 @@ app.post("/api/auth/login", async (req, res) => {
         .json({ error: "اسم المستخدم غير موجود أو كلمة المرور خاطئة." });
     }
     await createAuditLog(req, user, "login", "user", user.id);
-    res.json({ token: signToken(user.id), user: publicUser(user) });
+    res.json({ token: await signToken(user.id), user: publicUser(user) });
   } catch (error) {
     console.error("Login failed:", error);
     res.status(500).json({ error: "تعذر تسجيل الدخول حالياً." });
@@ -1237,7 +1216,7 @@ app.post("/api/auth/register", async (req, res) => {
     await createAuditLog(req, newUser, "register", "user", newUser.id);
     res
       .status(201)
-      .json({ token: signToken(newUser.id), user: publicUser(newUser) });
+      .json({ token: await signToken(newUser.id), user: publicUser(newUser) });
   } catch (error) {
     console.error("Registration failed:", error);
     res.status(500).json({ error: "تعذر إنشاء الحساب حالياً." });
@@ -1267,7 +1246,7 @@ if (ENABLE_DEMO) {
       }
 
       await createAuditLog(req, demoUser, "demo_login", "user", demoUser.id);
-      res.json({ token: signToken(demoUser.id), user: publicUser(demoUser) });
+      res.json({ token: await signToken(demoUser.id), user: publicUser(demoUser) });
     } catch (error) {
       console.error("Demo login audit failed:", error);
       res.status(500).json({ error: "تعذر تسجيل الدخول التجريبي حالياً." });
@@ -1283,7 +1262,7 @@ app.use("/api", async (req, res, next) => {
   try {
     const header = req.header("Authorization");
     const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
-    const payload = token ? verifyToken(token) : null;
+    const payload = token ? await verifyToken(token) : null;
     if (!payload) return next();
 
     const authUser = await findUserById(payload.sub);
