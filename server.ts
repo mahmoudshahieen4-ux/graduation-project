@@ -4474,6 +4474,29 @@ io.on("connection", (socket) => {
 // Serve Application Assets (Express + Vite)
 // ==========================================
 
+// T2.8: 404 handler for API routes (before SPA fallback)
+app.use("/api", (req, res, next) => {
+  res.status(404).json({ error: "API endpoint not found" });
+});
+
+// T2.8: Global error handler (must be last middleware)
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  console.error("Unhandled error:", err);
+  
+  // If headers already sent, delegate to Express default error handler
+  if (res.headersSent) {
+    return next(err);
+  }
+  
+  const status = err.status || err.statusCode || 500;
+  const message = err.message || "حدث خطأ داخلي في الخادم";
+  
+  res.status(status).json({
+    error: message,
+    ...(process.env.NODE_ENV !== "production" && { stack: err.stack }),
+  });
+});
+
 async function startServer() {
   try {
     await connectDatabase();
@@ -4513,5 +4536,22 @@ async function startServer() {
 }
 
 startServer();
+
+// T2.8: Handle unhandled promise rejections
+process.on("unhandledRejection", (reason: any, promise: Promise<any>) => {
+  console.error("Unhandled Promise Rejection:", reason);
+  console.error("Promise:", promise);
+  // In production, you might want to log to external service
+  // For now, we log and continue (don't crash the server)
+});
+
+// T2.8: Handle uncaught exceptions
+process.on("uncaughtException", (error: Error) => {
+  console.error("Uncaught Exception:", error);
+  console.error("Stack:", error.stack);
+  // Log to external service if available
+  // Exit gracefully after logging
+  process.exit(1);
+});
 
 export default app;
