@@ -1165,27 +1165,19 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// T3.3: Rate limit for AI diagnosis (10 per hour per user)
+// T3.3: Rate limit for AI diagnosis (10 per hour per IP)
 const diagnoseLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 10,
-  keyGenerator: (req, res) => {
-    const authUser = (req as any).authUser;
-    return authUser?.id || req.ip || "unknown";
-  },
   message: { error: "تجاوزت الحد المسموح من طلبات التشخيص. حاول لاحقاً." },
   standardHeaders: true,
   legacyHeaders: false,
 });
 
-// T3.3: Rate limit for chat (60 messages per hour per user)
+// T3.3: Rate limit for chat (60 messages per hour per IP)
 const chatLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 60,
-  keyGenerator: (req, res) => {
-    const authUser = (req as any).authUser;
-    return authUser?.id || req.ip || "unknown";
-  },
   message: { error: "تجاوزت الحد المسموح من رسائل الدردشة. حاول لاحقاً." },
   standardHeaders: true,
   legacyHeaders: false,
