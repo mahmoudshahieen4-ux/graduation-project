@@ -1028,6 +1028,8 @@ function isScanAccessibleToDoctor(authUser: any, scan: any): boolean {
 
   // For T2.5: Assigned doctor sees all scans of their patient
   // Check if the scan belongs to a patient assigned to this doctor
+  // T2.5: Doctor must be assigned to the patient
+  // Specialty matching is optional filtering in UI, not access control
   if (scan.patientId) {
     const patient = users.find((u) => u.id === scan.patientId && u.role === UserRole.PATIENT);
     if (patient && (patient.assignedDoctorIds || []).includes(authUser.id)) {
@@ -1035,8 +1037,8 @@ function isScanAccessibleToDoctor(authUser: any, scan: any): boolean {
     }
   }
 
-  // Also allow access if specialty matches (key-based comparison)
-  return matchesSpecialty(scan.specialty, authUser.specialty);
+  // Not assigned to this patient
+  return false;
 }
 
 async function requireAuth(
@@ -4053,6 +4055,14 @@ app.post(
         return res
           .status(403)
           .json({ error: "الطبيب المختار غير متاح للمحادثة." });
+      }
+      
+      // T2.6: Ensure doctor is assigned to patient
+      const patient = await findUserById(patientId);
+      if (!patient || !(patient.assignedDoctorIds || []).includes(recipientDoctorId)) {
+        return res
+          .status(403)
+          .json({ error: "هذا الطبيب غير معيّن على حسابك. يرجى طلب تعيين طبيب من الإدارة أولاً." });
       }
     }
     const message: StoredChatMessage = {
