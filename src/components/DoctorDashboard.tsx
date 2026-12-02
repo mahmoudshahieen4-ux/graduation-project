@@ -89,6 +89,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebouncedValue(searchInput, 300);
   const [severityFilter, setSeverityFilter] = useState<Severity | "ALL">("ALL");
+  const [showPatientRecord, setShowPatientRecord] = useState(false);
 
   // Pagination-style "virtualization" for large lists
   const [visibleScansCount, setVisibleScansCount] = useState(SCANS_PAGE_SIZE);
@@ -273,7 +274,11 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
         })
       });
 
-      if (!response.ok) throw new Error("فشلت عملية حفظ التعديلات المقترحة على الخادم.");
+      if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(
+        errorData.error || "فشلت عملية حفظ التعديلات المقترحة على الخادم."
+      );
 
       pushToast("تم حفظ التقرير الطبي بنجاح.", "success");
       await fetchDashboardData(true);
@@ -678,6 +683,29 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
                 <option key={patient.id} value={patient.id}>{patient.name}</option>
               ))}
             </select>
+            <div className="flex items-center gap-2 w-full md:w-auto">
+              {selectedPatientId && (
+                <button
+                  onClick={() => setShowPatientRecord((prev) => !prev)}
+                  className={`flex items-center gap-2 px-4 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 transition-colors cursor-pointer ${showPatientRecord ? "bg-emerald-50 text-emerald-600 border-emerald-200" : ""}`}
+                  aria-label={showPatientRecord ? "إخفاء سجل المريض" : "عرض سجل المريض"}
+                >
+                  <svg
+                    className="w-4 h-4"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden={showPatientRecord ? "true" : "false"}
+                  >
+                    {showPatientRecord ? (
+                      <path d="M8 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2zm7.5-1.5c-.83 0-1.5.67-1.5 1.5v6c0 .83.67 1.5 1.5 1.5h5c.83 0 1.5-.67 1.5-1.5v-6c0-.83-.67-1.5-1.5-1.5h-5zM12 3V1h2v2h2v14h-2v1h-2v2H12V3h2V3H12v2zm0 0z" />
+                    ) : (
+                      <path d="M6 2h12a2 2 0 002-2V2a2 2 0 00-2-2H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V2a2 2 0 00-2-2H6z" />
+                    )}
+                  </svg>
+                  <span>{showPatientRecord ? "إخفاء سجل المريض" : "عرض سجل المريض"}</span>
+                </button>
+              )}
+            </div>
             {/* Debounced search box */}
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3" aria-hidden="true" />
