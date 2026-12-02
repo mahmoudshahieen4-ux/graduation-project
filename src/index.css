@@ -1,25 +1,39 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Cairo", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Modern Medical Color Palette */
+  /* Modern Medical Color Palette - Professional Healthcare Design */
   --color-primary-50: #eff6ff;
   --color-primary-100: #dbeafe;
   --color-primary-500: #3b82f6;
   --color-primary-600: #2563eb;
   --color-primary-700: #1d4ed8;
+  --color-primary-900: #1e3a8a;
 
-  --color-medical-teal: #0d9488;
-  --color-medical-blue: #0ea5e9;
+  --color-medical-teal-50: #f0fdfa;
+  --color-medical-teal-100: #ccfbf1;
+  --color-medical-teal-500: #14b8a6;
+  --color-medical-teal-600: #0d9488;
+  --color-medical-teal-700: #0f766e;
+  
+  --color-medical-blue-50: #f0f9ff;
+  --color-medical-blue-100: #e0f2fe;
+  --color-medical-blue-500: #0ea5e9;
+  --color-medical-blue-600: #0284c7;
+  --color-medical-blue-700: #0369a1;
+
   --color-success: #10b981;
+  --color-success-light: #d1fae5;
   --color-warning: #f59e0b;
+  --color-warning-light: #fef3c7;
   --color-danger: #ef4444;
+  --color-danger-light: #fee2e2;
 }
 
-/* Smooth animations */
+/* Enhanced smooth animations */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -42,9 +56,30 @@
   }
 }
 
+@keyframes slideInRight {
+  from {
+    transform: translateX(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes pulse-soft {
-  0%,
-  100% {
+  0%, 100% {
     opacity: 1;
   }
   50% {
@@ -61,6 +96,24 @@
   }
 }
 
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes glow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(14, 165, 233, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(14, 165, 233, 0.5);
+  }
+}
+
 .animate-fade-in {
   animation: fadeIn 0.5s ease-out;
 }
@@ -69,24 +122,60 @@
   animation: slideIn 0.4s ease-out;
 }
 
-/* Glass morphism effect */
+.animate-slide-in-right {
+  animation: slideInRight 0.4s ease-out;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.3s ease-out;
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.animate-glow {
+  animation: glow 2s ease-in-out infinite;
+}
+
+/* Glass morphism effect - Enhanced */
 .glass {
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
 }
 
 .glass-dark {
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(10px);
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(16px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
-/* Modern card shadow */
+.glass-teal {
+  background: rgba(20, 184, 166, 0.1);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(20, 184, 166, 0.2);
+}
+
+.glass-blue {
+  background: rgba(14, 165, 233, 0.1);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(14, 165, 233, 0.2);
+}
+
+/* Modern card shadows - Layered */
 .card-shadow {
   box-shadow:
     0 1px 3px 0 rgba(0, 0, 0, 0.1),
     0 1px 2px -1px rgba(0, 0, 0, 0.1);
+}
+
+.card-shadow-md {
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -2px rgba(0, 0, 0, 0.1);
 }
 
 .card-shadow-lg {
@@ -95,57 +184,161 @@
     0 4px 6px -4px rgba(0, 0, 0, 0.1);
 }
 
-/* Gradient backgrounds */
+.card-shadow-xl {
+  box-shadow:
+    0 20px 25px -5px rgba(0, 0, 0, 0.1),
+    0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+
+.card-shadow-medical {
+  box-shadow:
+    0 4px 6px -1px rgba(14, 165, 233, 0.1),
+    0 2px 4px -2px rgba(14, 165, 233, 0.1),
+    0 0 0 1px rgba(14, 165, 233, 0.05);
+}
+
+/* Gradient backgrounds - Medical themed */
 .gradient-primary {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
 .gradient-medical {
-  background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%);
+  background: linear-gradient(135deg, #0ea5e9 0%, #14b8a6 100%);
+}
+
+.gradient-medical-soft {
+  background: linear-gradient(135deg, #e0f2fe 0%, #ccfbf1 100%);
 }
 
 .gradient-success {
   background: linear-gradient(135deg, #10b981 0%, #059669 100%);
 }
 
-/* Smooth transitions */
+.gradient-teal-blue {
+  background: linear-gradient(120deg, #0d9488 0%, #0ea5e9 100%);
+}
+
+.gradient-blue-indigo {
+  background: linear-gradient(120deg, #3b82f6 0%, #6366f1 100%);
+}
+
+/* Smooth transitions - Medical precision */
 * {
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Custom scroll bar style - Modern */
+button, a, .interactive {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card, .panel {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Custom scroll bar style - Modern Medical */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9; /* slate-100 */
-  border-radius: 4px;
+  background: #f1f5f9;
+  border-radius: 5px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1; /* slate-300 */
-  border-radius: 4px;
+  background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%);
+  border-radius: 5px;
+  border: 2px solid #f1f5f9;
   transition: background 0.2s;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #0d9488; /* teal-600 */
+  background: linear-gradient(180deg, #0d9488 0%, #0ea5e9 100%);
 }
 
-/* Better focus states */
+/* Enhanced focus states - Accessibility */
 *:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 3px solid #3b82f6;
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-/* Loading skeleton */
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #0ea5e9;
+  outline-offset: 3px;
+}
+
+/* Loading skeleton - Smooth shimmer */
 .skeleton {
-  background: linear-gradient(90deg, #f1f5f9 0%, #e2e8f0 50%, #f1f5f9 100%);
+  background: linear-gradient(
+    90deg,
+    #f1f5f9 0%,
+    #e2e8f0 20%,
+    #f1f5f9 40%,
+    #f1f5f9 100%
+  );
   background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  animation: shimmer 1.8s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+/* Button hover effects */
+.btn-hover-lift {
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.btn-hover-lift:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+}
+
+.btn-hover-lift:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Card hover effects */
+.card-hover {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+}
+
+/* Floating label input effect */
+.floating-input {
+  position: relative;
+}
+
+.floating-input input:focus + label,
+.floating-input input:not(:placeholder-shown) + label {
+  transform: translateY(-1.5rem) scale(0.85);
+  color: #0ea5e9;
+}
+
+.floating-input label {
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  transition: all 0.2s;
+  pointer-events: none;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+/* Badge animations */
+.badge-pulse {
+  animation: pulse-soft 2s ease-in-out infinite;
+}
+
+/* Notification dot */
+.notification-dot {
+  animation: pulse-soft 2s ease-in-out infinite;
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
 }
 
 /* Smooth printable styling for medical reports */
@@ -172,4 +365,35 @@
     left: 0;
     top: 0;
   }
+}
+
+/* RTL improvements for Arabic */
+[dir="rtl"] {
+  font-feature-settings: "ss01", "ss02", "ss03";
+}
+
+/* Better line height for Arabic text */
+body {
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+/* Improved contrast for readability */
+.text-medical-primary {
+  color: #0369a1;
+}
+
+.text-medical-secondary {
+  color: #0d9488;
+}
+
+/* Utility: backdrop blur for modals */
+.backdrop-blur-modal {
+  backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.4);
 }

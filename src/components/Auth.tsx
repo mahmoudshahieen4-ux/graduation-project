@@ -346,69 +346,77 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
       className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans text-right"
       dir="rtl"
     >
-      {/* خلفيات زخرفية */}
-      <div className="absolute top-1/4 -left-1/4 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl" />
-      <div className="absolute bottom-1/4 -right-1/4 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl" />
+      {/* خلفيات زخرفية محسّنة */}
+      <div className="absolute top-1/4 -left-1/4 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl animate-float" />
+      <div className="absolute bottom-1/4 -right-1/4 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl animate-float" style={{animationDelay: '1s'}} />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-500/5 rounded-full blur-3xl animate-pulse" style={{animationDuration: '4s'}} />
 
-      <div className="w-full max-w-xl bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-2xl shadow-xl overflow-hidden z-10">
-        {/* رأس الصفحة */}
-        <div className="p-6 border-b border-slate-800 text-center bg-slate-900/50">
-          <div className="inline-flex items-center justify-center p-3 bg-teal-500/10 rounded-xl mb-3 text-teal-400">
-            <Activity className="w-8 h-8 animate-pulse text-teal-400" />
+      <div className="w-full max-w-xl bg-slate-900/90 backdrop-blur-xl border border-slate-800/50 rounded-3xl shadow-2xl overflow-hidden z-10 animate-scale-in">
+        {/* رأس الصفحة المحسّن */}
+        <div className="p-8 border-b border-slate-800/50 text-center bg-gradient-to-b from-slate-900/80 to-slate-900/50 relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-teal-500/5 to-blue-500/5"></div>
+          <div className="relative">
+            <div className="inline-flex items-center justify-center p-4 bg-gradient-to-br from-teal-500/20 to-sky-500/20 rounded-2xl mb-4 shadow-lg border border-teal-500/30">
+              <Activity className="w-10 h-10 text-teal-400 animate-pulse" style={{animationDuration: '2s'}} />
+            </div>
+            <h1 className="text-2xl font-black bg-gradient-to-l from-teal-400 via-sky-400 to-blue-400 bg-clip-text text-transparent mb-2">
+              نظام التشخيص الطبي الذكي المستقبلـي
+            </h1>
+            <p className="text-sm text-slate-400 font-semibold">
+              Intelligent Medical Diagnostic System & Clinical AI Expert
+            </p>
           </div>
-          <h1 className="text-2xl font-bold bg-gradient-to-l from-teal-400 to-sky-400 bg-clip-text text-transparent">
-            نظام التشخيص الطبي الذكي المستقبلـي
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Intelligent Medical Diagnostic System & Clinical AI Expert
-          </p>
         </div>
 
-        {/* حسابات تجريبية - بنقرة واحدة */}
+        {/* حسابات تجريبية - بنقرة واحدة - محسّنة */}
         {/* T2.9: Show demo buttons only when demoEnabled is true */}
         {demoEnabled && (
-          <div className="p-4 bg-slate-905 border-b border-slate-800/60 text-slate-300">
-            <h3 className="text-xs font-semibold text-slate-400 mb-2 mr-1">
+          <div className="p-5 bg-slate-900/60 border-b border-slate-800/40 text-slate-300">
+            <h3 className="text-xs font-bold text-slate-300 mb-3 mr-1 flex items-center gap-2">
+              <span className="w-2 h-2 bg-teal-400 rounded-full animate-pulse"></span>
               دخول تجريبي فوري (بنقرة واحدة):
             </h3>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2.5">
               <button
                 onClick={() => handleQuickLogin(UserRole.DOCTOR)}
                 disabled={loading}
-                className="flex items-center justify-center py-1.5 px-2 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 text-xs rounded-lg transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+                className="flex items-center justify-center py-2.5 px-2 bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/40 hover:border-teal-400/60 text-teal-300 text-xs font-bold rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-teal-500/20 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-              دخول كطبيب 🩺
-            </button>
-            <button
-              onClick={() => handleQuickLogin(UserRole.PATIENT)}
-              disabled={loading}
-              className="flex items-center justify-center py-1.5 px-2 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-300 text-xs rounded-lg transition-transform hover:-translate-y-0.5 disabled:opacity-50"
-            >
-              دخول كمريض 👤
-            </button>
-            <button
-              onClick={() => handleQuickLogin(UserRole.ADMIN)}
-              disabled={loading}
-              className="flex items-center justify-center py-1.5 px-2 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/30 text-violet-300 text-xs rounded-lg transition-transform hover:-translate-y-0.5 disabled:opacity-50"
-            >
-              دخول كمشرف ⚙️
-            </button>
+                دخول كطبيب 🩺
+              </button>
+              <button
+                onClick={() => handleQuickLogin(UserRole.PATIENT)}
+                disabled={loading}
+                className="flex items-center justify-center py-2.5 px-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 hover:border-sky-400/60 text-sky-300 text-xs font-bold rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-sky-500/20 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                دخول كمريض 👤
+              </button>
+              <button
+                onClick={() => handleQuickLogin(UserRole.ADMIN)}
+                disabled={loading}
+                className="flex items-center justify-center py-2.5 px-2 bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/40 hover:border-violet-400/60 text-violet-300 text-xs font-bold rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-violet-500/20 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                دخول كمشرف ⚙️
+              </button>
+            </div>
           </div>
-        </div>
         )}
 
         {/* المحتوى الرئيسي */}
         <div className="p-6">
-          {/* رسائل الخطأ والنجاح */}
+          {/* رسائل الخطأ والنجاح - محسّنة */}
           {error && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm font-medium">
-              ⚠️ {error}
+            <div className="mb-4 p-4 bg-red-500/15 border border-red-500/40 rounded-2xl text-red-300 text-sm font-semibold flex items-start gap-3 animate-slide-in shadow-lg">
+              <div className="w-5 h-5 rounded-full bg-red-500/30 flex items-center justify-center shrink-0 mt-0.5">
+                ⚠️
+              </div>
+              <span className="flex-1">{error}</span>
             </div>
           )}
           {success && (
-            <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-400 text-sm font-medium flex items-center gap-2">
-              <CheckCircle className="w-4 h-4" />
-              {success}
+            <div className="mb-4 p-4 bg-emerald-500/15 border border-emerald-500/40 rounded-2xl text-emerald-300 text-sm font-semibold flex items-center gap-3 animate-slide-in shadow-lg">
+              <CheckCircle className="w-5 h-5 shrink-0 animate-pulse" />
+              <span className="flex-1">{success}</span>
             </div>
           )}
 
@@ -623,11 +631,11 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
               </div>
             )}
 
-            {/* زر الإرسال */}
+            {/* زر الإرسال المحسّن */}
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-gradient-to-r from-teal-500 to-sky-500 hover:from-teal-600 hover:to-sky-600 text-white font-semibold rounded-lg text-sm transition-all focus:outline-none focus:ring-2 focus:ring-teal-400 group flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-3.5 bg-gradient-to-r from-teal-500 via-sky-500 to-blue-500 hover:from-teal-600 hover:via-sky-600 hover:to-blue-600 text-white font-black rounded-2xl text-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 focus:ring-offset-slate-900 group flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-2xl hover:shadow-teal-500/30 hover:-translate-y-0.5"
             >
               {loading ? (
                 <>
@@ -645,12 +653,12 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
             </button>
           </form>
 
-          {/* رابط التبديل */}
-          <div className="mt-6 text-center text-xs">
+          {/* رابط التبديل المحسّن */}
+          <div className="mt-7 text-center text-xs">
             <button
               type="button"
               onClick={toggleMode}
-              className="text-teal-400 hover:text-teal-300 font-semibold focus:outline-none"
+              className="text-teal-400 hover:text-teal-300 font-bold focus:outline-none transition-colors hover:underline decoration-2 underline-offset-4"
             >
               {isLogin
                 ? "لا تملك حسابًا معتمدًا؟ اضغط هنا لإنشاء حساب مريض أو طبيب جديد"
@@ -659,8 +667,12 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
           </div>
         </div>
 
-        {/* تذييل */}
-        <div className="p-4 border-t border-slate-800 text-center bg-slate-900/40 text-xs text-slate-500" />
+        {/* تذييل محسّن */}
+        <div className="p-5 border-t border-slate-800/50 text-center bg-gradient-to-t from-slate-900/60 to-slate-900/30 text-xs">
+          <p className="text-slate-500 font-medium">
+            نظام محمي بتقنيات التشفير والأمان الطبي المتقدم
+          </p>
+        </div>
       </div>
     </div>
   );
