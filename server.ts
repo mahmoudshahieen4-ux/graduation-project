@@ -1169,9 +1169,9 @@ const registerLimiter = rateLimit({
 const diagnoseLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 10,
-  keyGenerator: (req) => {
+  keyGenerator: (req, res) => {
     const authUser = (req as any).authUser;
-    return authUser?.id || req.ip;
+    return authUser?.id || req.ip || "unknown";
   },
   message: { error: "تجاوزت الحد المسموح من طلبات التشخيص. حاول لاحقاً." },
   standardHeaders: true,
@@ -1182,9 +1182,9 @@ const diagnoseLimiter = rateLimit({
 const chatLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 60,
-  keyGenerator: (req) => {
+  keyGenerator: (req, res) => {
     const authUser = (req as any).authUser;
-    return authUser?.id || req.ip;
+    return authUser?.id || req.ip || "unknown";
   },
   message: { error: "تجاوزت الحد المسموح من رسائل الدردشة. حاول لاحقاً." },
   standardHeaders: true,
