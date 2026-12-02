@@ -12,9 +12,8 @@ export default defineConfig(() => {
       },
     },
     build: {
-      rollupOptions: {
-        external: ['react-is'],
-      },
+      // T2.12: Removed external: ['react-is'] - recharts needs it bundled for browser
+      rollupOptions: {},
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',
