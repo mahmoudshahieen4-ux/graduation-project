@@ -73,49 +73,25 @@ export default function AdminPanel({ user }: AdminPanelProps) {
   const [doctorFilterStatus, setDoctorFilterStatus] = useState("pending");
   const [doctorAccountsError, setDoctorAccountsError] = useState<string | null>(null);
 
+  // T2.10: Fetch stats from unified admin endpoint instead of hardcoding presets
   const fetchUsers = () => {
     setLoading(true);
-    fetch("/api/patients") // Patients fetch is unified
+    
+    // Fetch patient list for user management UI
+    fetch("/api/patients")
       .then(res => res.json())
       .then(patList => {
-        // Fetch all preset accounts
-        const allUsersList = [...patList];
-        
-        // Let's add standard doctor / admin profiles manually since they reside in static memory on the server
-        const presets = [
-          {
-            id: "doc-1",
-            email: "doctor@medical.ai",
-            name: "د. أحمد إبراهيم",
-            role: UserRole.DOCTOR,
-            avatarUrl: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=120&auto=format&fit=crop",
-            specialty: "أخصائي أمراض الصدر والرئة",
-            phone: "01002345678"
-          },
-          {
-            id: "admin-1",
-            email: "admin@medical.ai",
-            name: "م. كريم مصطفى",
-            role: UserRole.ADMIN,
-            avatarUrl: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?q=80&w=120&auto=format&fit=crop"
-          }
-        ];
-
-        // Merge keeping uniqueness
-        presets.forEach(p => {
-          if (!allUsersList.some(u => u.email === p.email)) {
-            allUsersList.push(p);
-          }
-        });
-
-        setUsersList(allUsersList);
+        setUsersList(patList);
       })
       .catch(err => console.error(err))
       .finally(() => setLoading(false));
 
-    fetch("/api/scans")
+    // Fetch aggregated stats from server
+    fetch("/api/admin/stats")
       .then(res => res.json())
-      .then(data => setScansCount(data.length))
+      .then(stats => {
+        setScansCount(stats.scansCount);
+      })
       .catch(err => console.error(err));
   };
 

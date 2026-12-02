@@ -3454,6 +3454,30 @@ app.post(
   },
 );
 
+// T2.10: Admin stats endpoint - replaces hardcoded presets in AdminPanel
+app.get(
+  "/api/admin/stats",
+  requireAuth as any,
+  requireRoles(UserRole.ADMIN) as any,
+  async (req, res) => {
+    try {
+      const doctorsCount = users.filter(u => u.role === UserRole.DOCTOR).length;
+      const patientsCount = users.filter(u => u.role === UserRole.PATIENT).length;
+      const scansCount = scans.length;
+
+      res.json({
+        usersCount: users.length,
+        scansCount,
+        doctorsCount,
+        patientsCount,
+      });
+    } catch (err) {
+      console.error("Failed to fetch admin stats:", err);
+      res.status(500).json({ error: "فشل في تحميل الإحصائيات." });
+    }
+  },
+);
+
 app.get(
   "/api/admin/doctor-verifications",
   requireAuth as any,
