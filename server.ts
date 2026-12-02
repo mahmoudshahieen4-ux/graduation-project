@@ -9,6 +9,9 @@ import mongoose from "mongoose";
 import { Server as SocketIOServer } from "socket.io";
 import { GoogleGenAI } from "@google/genai";
 import { SignJWT, jwtVerify } from "jose";
+import helmet from "helmet";
+import compression from "compression";
+import rateLimit from "express-rate-limit";
 import {
   User,
   UserRole,
@@ -42,6 +45,10 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const MONGODB_URI = process.env.MONGODB_URI || "";
 const JWT_SECRET = resolveJwtSecret(process.env.JWT_SECRET, IS_PRODUCTION);
 const ENABLE_DEMO = resolveDemoEnabled(process.env.ENABLE_DEMO, IS_PRODUCTION);
+// T3.2: CORS whitelist - defaults to localhost for development
+const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(",").map(o => o.trim())
+  : ["http://localhost:3000", "http://localhost:5173"];
 const DEMO_USER_IDS = new Set(["doc-1", "pat-1", "pat-2", "pat-3", "admin-1"]);
 const DEMO_ACCOUNT_EMAILS = new Set([
   "doctor@medical.ai",
@@ -111,9 +118,18 @@ const AIModel =
 // Express app setup
 // ==========================================
 const app = express();
+
+// T3.2: Trust proxy for rate limiting behind reverse proxy
+app.set("trust proxy", 1);
+
 const httpServer = http.createServer(app);
+
+// T3.2: Secure Socket.IO CORS
 const io = new SocketIOServer(httpServer, {
-  cors: { origin: "*" },
+  cors: { 
+    origin: ALLOWED_ORIGINS,
+    credentials: true,
+  },
 });
 io.use(async (socket, next) => {
   const token = socket.handshake.auth?.token;
@@ -139,6 +155,27 @@ const CLI_PORT_INDEX = process.argv.indexOf("--port");
 const CLI_PORT =
   CLI_PORT_INDEX !== -1 ? Number(process.argv[CLI_PORT_INDEX + 1]) : undefined;
 const PORT = ENV_PORT || CLI_PORT || 3000;
+
+// T3.2: Security headers with helmet
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"], // Tailwind requires inline styles
+      imgSrc: ["'self'", "data:", "blob:", "https://images.unsplash.com"],
+      connectSrc: ["'self'"],
+      fontSrc: ["'self'", "data:"],
+      objectSrc: ["'none'"],
+      mediaSrc: ["'self'", "blob:"],
+      frameSrc: ["'none'"],
+    },
+  },
+  crossOriginEmbedderPolicy: false, // Allow external images
+}));
+
+// T3.2: Compression
+app.use(compression());
 
 app.use(express.json({ limit: "50mb" }));
 app.use(
