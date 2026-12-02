@@ -1,0 +1,14 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "src/hooks/useNotifications.ts",
+      "lines": [51, 162, 199],
+      "issue": "Native fetch() calls still used instead of api client for /api/notifications endpoints",
+      "consequence": "Notification system will fail with 401 errors - users cannot see notifications, mark as read, or receive real-time updates. This breaks doctor-patient communication.",
+      "correction": "Replace fetch() with api.get() on line 51, api.post() on lines 162 and 199. Add import { api } from '../lib/api'; and remove manual Authorization header construction."
+    }
+  ],
+  "reviewDoc": "c:/Users/HP/Downloads/graduation-project-main111/graduation-project-main/.agents/review.md"
+}

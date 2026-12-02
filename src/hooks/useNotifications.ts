@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import type { Socket } from "socket.io-client";
 import { User } from "../types";
 import { getSocket, setSocketAuthToken } from "../lib/socket";
+import { api } from "../lib/api";
 
 export interface Notification {
   id: string;
@@ -47,12 +48,7 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
 
     try {
       setLoading(true);
-      const token = localStorage.getItem("med_token");
-      const response = await fetch(`/api/notifications`, {
-        headers: {
-          Authorization: `Bearer ${token || ""}`,
-        },
-      });
+      const response = await api.get(`/api/notifications`);
 
       if (!response.ok) throw new Error("فشل تحميل الإشعارات");
 
@@ -158,13 +154,7 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
 
     // Also update via REST API for persistence
     try {
-      const token = localStorage.getItem("med_token");
-      const response = await fetch(`/api/notifications/${notificationId}/read`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token || ""}`,
-        },
-      });
+      const response = await api.post(`/api/notifications/${notificationId}/read`);
 
       if (!response.ok) throw new Error("فشل تحديث حالة الإشعار");
 
@@ -195,13 +185,7 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
     if (!user) return;
 
     try {
-      const token = localStorage.getItem("med_token");
-      const response = await fetch(`/api/notifications/mark-all-read`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token || ""}`,
-        },
-      });
+      const response = await api.post(`/api/notifications/mark-all-read`);
 
       if (!response.ok) throw new Error("فشل تحديث الإشعارات");
 
