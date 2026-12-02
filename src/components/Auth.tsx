@@ -141,6 +141,8 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // T2.9: Fetch demoEnabled from server config
+  const [demoEnabled, setDemoEnabled] = useState(false);
 
   // حقول النموذج
   const [email, setEmail] = useState("");
@@ -182,6 +184,19 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
     setIsLogin(!isLogin);
     resetForm();
   };
+
+  // T2.9: Fetch demo enabled config on mount
+  useEffect(() => {
+    fetch("/api/config")
+      .then(res => res.json())
+      .then(config => {
+        setDemoEnabled(config.demoEnabled === true);
+      })
+      .catch(err => {
+        console.error("Failed to fetch config:", err);
+        setDemoEnabled(false);
+      });
+  }, []);
 
   // ---------- إلغاء الطلب عند فك التركيب ----------
   useEffect(() => {
@@ -355,14 +370,16 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
         </div>
 
         {/* حسابات تجريبية - بنقرة واحدة */}
-        <div className="p-4 bg-slate-905 border-b border-slate-800/60 text-slate-300">
-          <h3 className="text-xs font-semibold text-slate-400 mb-2 mr-1">
-            دخول تجريبي فوري (بنقرة واحدة):
-          </h3>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              onClick={() => handleQuickLogin(UserRole.DOCTOR)}
-              disabled={loading}
+        {/* T2.9: Show demo buttons only when demoEnabled is true */}
+        {demoEnabled && (
+          <div className="p-4 bg-slate-905 border-b border-slate-800/60 text-slate-300">
+            <h3 className="text-xs font-semibold text-slate-400 mb-2 mr-1">
+              دخول تجريبي فوري (بنقرة واحدة):
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                onClick={() => handleQuickLogin(UserRole.DOCTOR)}
+                disabled={loading}
               className="flex items-center justify-center py-1.5 px-2 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 text-xs rounded-lg transition-transform hover:-translate-y-0.5 disabled:opacity-50"
             >
               دخول كطبيب 🩺

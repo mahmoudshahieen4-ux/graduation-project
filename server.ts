@@ -1152,6 +1152,13 @@ app.get("/api/auth/me", requireAuth as any, async (req, res) => {
   res.json(publicUser(authUser));
 });
 
+// T2.9: Config endpoint for client-side feature flags
+app.get("/api/config", (req, res) => {
+  res.json({
+    demoEnabled: ENABLE_DEMO,
+  });
+});
+
 app.post("/api/auth/register", async (req, res) => {
   const {
     name,

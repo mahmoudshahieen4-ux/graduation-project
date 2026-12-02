@@ -1,106 +1,134 @@
 /**
- * Unified specialty mapping for the medical system
- * Maps specialty keys to their Arabic and English labels
+ * Unified specialty mapping for the medical diagnosis system
+ * Maps specialty keys to Arabic labels and alternative names
  */
 
-export const SPECIALTY_KEYS = [
-  "cardiology",
-  "pulmonology",
-  "orthopedics",
-  "neurology",
-  "dermatology",
-  "radiology",
-  "ophthalmology",
-  "gastroenterology",
-  "general",
-] as const;
-
-export type SpecialtyKey = typeof SPECIALTY_KEYS[number];
-
-export interface SpecialtyMapping {
-  key: SpecialtyKey;
-  labelAr: string;
-  labelEn: string;
-}
-
-export const SPECIALTY_MAP: Record<SpecialtyKey, SpecialtyMapping> = {
+export const SPECIALTY_MAP = {
+  general: {
+    key: "general",
+    label: "طب عام",
+    alternatives: ["General Medicine", "طب عام", "عام"],
+  },
   cardiology: {
     key: "cardiology",
-    labelAr: "القلب والأوعية الدموية",
-    labelEn: "Cardiology",
+    label: "أمراض القلب",
+    alternatives: ["Cardiology", "قلب", "أمراض القلب والأوعية الدموية"],
   },
   pulmonology: {
     key: "pulmonology",
-    labelAr: "الصدر والرئة",
-    labelEn: "Pulmonology",
-  },
-  orthopedics: {
-    key: "orthopedics",
-    labelAr: "العظام",
-    labelEn: "Orthopedics",
+    label: "أمراض الصدر والرئة",
+    alternatives: ["Pulmonology", "صدر", "رئة", "أمراض الصدر", "الصدر والرئة", "أخصائي أمراض الصدر والرئة"],
   },
   neurology: {
     key: "neurology",
-    labelAr: "المخ والأعصاب",
-    labelEn: "Neurology",
+    label: "الأمراض العصبية",
+    alternatives: ["Neurology", "مخ وأعصاب", "أعصاب", "الأمراض العصبية"],
   },
-  dermatology: {
-    key: "dermatology",
-    labelAr: "الجلدية",
-    labelEn: "Dermatology",
+  orthopedics: {
+    key: "orthopedics",
+    label: "جراحة العظام",
+    alternatives: ["Orthopedics", "عظام", "جراحة العظام"],
   },
   radiology: {
     key: "radiology",
-    labelAr: "الأشعة",
-    labelEn: "Radiology",
+    label: "الأشعة",
+    alternatives: ["Radiology", "أشعة", "الأشعة التشخيصية"],
   },
-  ophthalmology: {
-    key: "ophthalmology",
-    labelAr: "العيون",
-    labelEn: "Ophthalmology",
+  oncology: {
+    key: "oncology",
+    label: "الأورام",
+    alternatives: ["Oncology", "أورام", "علاج الأورام"],
   },
   gastroenterology: {
     key: "gastroenterology",
-    labelAr: "الجهاز الهضمي",
-    labelEn: "Gastroenterology",
+    label: "الجهاز الهضمي",
+    alternatives: ["Gastroenterology", "جهاز هضمي", "باطنة"],
   },
-  general: {
-    key: "general",
-    labelAr: "الباطنة العامة",
-    labelEn: "General Medicine",
+  nephrology: {
+    key: "nephrology",
+    label: "أمراض الكلى",
+    alternatives: ["Nephrology", "كلى", "أمراض الكلى"],
   },
-};
+  endocrinology: {
+    key: "endocrinology",
+    label: "الغدد الصماء والسكري",
+    alternatives: ["Endocrinology", "غدد صماء", "سكر", "السكري"],
+  },
+  hematology: {
+    key: "hematology",
+    label: "أمراض الدم",
+    alternatives: ["Hematology", "دم", "أمراض الدم"],
+  },
+  rheumatology: {
+    key: "rheumatology",
+    label: "الروماتيزم والمفاصل",
+    alternatives: ["Rheumatology", "روماتيزم", "مفاصل"],
+  },
+  dermatology: {
+    key: "dermatology",
+    label: "الأمراض الجلدية",
+    alternatives: ["Dermatology", "جلدية", "الجلد"],
+  },
+  urology: {
+    key: "urology",
+    label: "المسالك البولية",
+    alternatives: ["Urology", "مسالك", "المسالك البولية"],
+  },
+  pediatrics: {
+    key: "pediatrics",
+    label: "طب الأطفال",
+    alternatives: ["Pediatrics", "أطفال", "طب الأطفال"],
+  },
+} as const;
+
+export type SpecialtyKey = keyof typeof SPECIALTY_MAP;
 
 /**
- * Check if a specialty key is valid
+ * Array of all specialty keys for validation
  */
-export function isValidSpecialtyKey(key: string): key is SpecialtyKey {
-  return (SPECIALTY_KEYS as readonly string[]).includes(key);
+export const SPECIALTY_KEYS = Object.keys(SPECIALTY_MAP) as SpecialtyKey[];
+
+/**
+ * Convert a specialty label (Arabic or English) to its key
+ * Returns the key if already a key, or finds matching key by label/alternatives
+ */
+export function toSpecialtyKey(value: string): SpecialtyKey | null {
+  if (!value) return null;
+  
+  const normalized = value.trim();
+  
+  // Check if it's already a valid key
+  if (normalized in SPECIALTY_MAP) {
+    return normalized as SpecialtyKey;
+  }
+  
+  // Search in labels and alternatives (case-insensitive)
+  const lowerValue = normalized.toLowerCase();
+  for (const [key, spec] of Object.entries(SPECIALTY_MAP)) {
+    if (spec.label.toLowerCase() === lowerValue) {
+      return key as SpecialtyKey;
+    }
+    if (spec.alternatives.some(alt => alt.toLowerCase() === lowerValue)) {
+      return key as SpecialtyKey;
+    }
+  }
+  
+  return null;
 }
 
 /**
- * Get specialty info by key
+ * Get the Arabic label for a specialty key
  */
-export function getSpecialtyByKey(key: string): SpecialtyMapping | null {
-  if (!isValidSpecialtyKey(key)) return null;
-  return SPECIALTY_MAP[key];
+export function getSpecialtyLabel(key: string): string {
+  const spec = SPECIALTY_MAP[key as SpecialtyKey];
+  return spec ? spec.label : key;
 }
 
 /**
- * Compare two specialty keys for matching
+ * Check if a specialty matches another (by key after normalization)
  */
-export function matchesSpecialty(
-  scanSpecialty: string | undefined,
-  doctorSpecialty: string | undefined
-): boolean {
-  if (!scanSpecialty || !doctorSpecialty) return false;
-  
-  // Direct key match
-  if (scanSpecialty === doctorSpecialty) return true;
-  
-  // Normalize and check if both are valid keys
-  const scanKey = scanSpecialty.trim().toLowerCase();
-  const doctorKey = doctorSpecialty.trim().toLowerCase();
-  
-  return scanKey === doctorKey && isValidSpecialtyKey(scanKey);
+export function specialtiesMatch(a: string, b: string): boolean {
+  const keyA = toSpecialtyKey(a);
+  const keyB = toSpecialtyKey(b);
+  return keyA !== null && keyB !== null && keyA === keyB;
 }

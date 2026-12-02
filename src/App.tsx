@@ -21,8 +21,18 @@ export default function App() {
         const parsedUser = JSON.parse(savedUser) as User;
         setUser(parsedUser);
         setToken(savedToken);
-        fetch("/api/auth/me")
+        setSocketAuthToken(savedToken); // T2.9: Set socket token on load
+        fetch("/api/auth/me", {
+          headers: {
+            Authorization: `Bearer ${savedToken}`,
+          },
+        })
           .then(async response => {
+            // T2.9: Handle 401 unauthorized by logging out
+            if (response.status === 401) {
+              handleLogout();
+              return;
+            }
             if (!response.ok) return;
             const currentUser = await response.json() as User;
             setUser(currentUser);
