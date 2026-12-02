@@ -260,19 +260,15 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       const findingsArray = editFindings.split("\n").filter(f => f.trim() !== "");
       const recsArray = editRecommendations.split("\n").filter(r => r.trim() !== "");
 
-      const response = await fetch(`/api/scans/${editingScan.id}/diagnosis`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          diagnosis: editDiagnosis,
-          confidence: editConfidence,
-          normalConfidence: editNormalConfidence,
-          reportArabic: editReportArabic,
-          findings: findingsArray,
-          recommendedSpecialty: editRecommendedSpecialty,
-          severity: editSeverity,
-          recommendations: recsArray
-        })
+      const response = await api.put(`/api/scans/${editingScan.id}/diagnosis`, {
+        diagnosis: editDiagnosis,
+        confidence: editConfidence,
+        normalConfidence: editNormalConfidence,
+        reportArabic: editReportArabic,
+        findings: findingsArray,
+        recommendedSpecialty: editRecommendedSpecialty,
+        severity: editSeverity,
+        recommendations: recsArray
       });
 
       if (!response.ok) {
@@ -351,17 +347,13 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
     setVerificationSubmitting(true);
     setVerificationMessage(null);
     try {
-      const response = await fetch("/api/doctor-verifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          specialty: user.specialty,
-          specialtyLabel: user.specialtyLabel || user.specialty,
-          licenseNumber: verificationLicense.trim(),
-          professionalInfo: verificationInfo.trim(),
-          yearsOfExperience: Number(verificationYears) || 0,
-          documents: verificationDocuments
-        })
+      const response = await api.post("/api/doctor-verifications", {
+        specialty: user.specialty,
+        specialtyLabel: user.specialtyLabel || user.specialty,
+        licenseNumber: verificationLicense.trim(),
+        professionalInfo: verificationInfo.trim(),
+        yearsOfExperience: Number(verificationYears) || 0,
+        documents: verificationDocuments
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر إرسال طلب التحقق.");

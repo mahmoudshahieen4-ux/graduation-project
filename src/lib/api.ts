@@ -1,7 +1,7 @@
 // T3.1: Secure API client - replaces window.fetch override
 // Only adds Authorization to same-origin requests
 
-const API_BASE = import.meta.env.VITE_API_BASE || "";
+const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE) || "";
 
 interface ApiRequestInit extends RequestInit {
   skipAuth?: boolean;
