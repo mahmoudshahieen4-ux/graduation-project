@@ -68,22 +68,6 @@ if (
 // ==========================================
 // MongoDB Connection
 // ==========================================
-let dbConnection = null;
-
-async function connectDB() {
-  try {
-    dbConnection = await mongoose.connect(
-      MONGODB_URI || "mongodb://localhost:27017/ai-doctor",
-    );
-    console.log("MongoDB connected successfully");
-  } catch (error) {
-    console.error("MongoDB connection error:", error);
-    // Continue in demo mode if MongoDB fails
-    dbConnection = { connection: { on: () => {} } };
-  }
-}
-
-connectDB().catch(console.error);
 
 // ==========================================
 // MongoDB Models
@@ -812,7 +796,18 @@ const DoctorVerificationModel: any =
   mongoose.model("DoctorVerification", doctorVerificationSchema);
 
 async function connectDatabase() {
-  if (!mongoEnabled) return;
+  if (!mongoEnabled) {
+    // T2.7: In production, MongoDB is required
+    if (IS_PRODUCTION) {
+      throw new Error(
+        "MONGODB_URI is required in production. Set MONGODB_URI environment variable with valid connection string."
+      );
+    }
+    // In development, continue without MongoDB (demo mode)
+    console.log("MongoDB disabled (DISABLE_MONGODB=true or no MONGODB_URI), running in demo mode");
+    return;
+  }
+  
   await mongoose.connect(MONGODB_URI);
   if (ENABLE_DEMO && (await UserModel.countDocuments()) === 0) {
     const seedPassword = await bcrypt.hash("123456", 12);
