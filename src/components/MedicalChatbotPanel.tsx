@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send, Sparkles, ShieldCheck, User as UserIcon, AlertTriangle, HelpCircle, Upload, FileText, Image as ImageIcon } from "lucide-react";
 import { DiagnosticResult, Severity } from "../types";
+import { api } from "../lib/api";
 
 interface MedicalChatbotProps {
   activeScanResult?: DiagnosticResult | null;
@@ -62,13 +63,9 @@ export default function MedicalChatbotPanel({ activeScanResult, onUploadFile }: 
     setIsLoading(true);
 
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: nextMessages,
-          activeScanResult
-        })
+      const response = await api.post("/api/chat", {
+        messages: nextMessages,
+        activeScanResult
       });
 
       const data = await response.json();

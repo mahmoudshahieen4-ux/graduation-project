@@ -27,14 +27,14 @@ export async function apiClient(
 
   const response = await fetch(input, { ...init, headers });
 
-  // T3.1: Handle 401 globally - token expired/invalid
-  // Only redirect if we actually sent a token (user was logged in)
+  // T3.1: Handle 401 - clear tokens but DON'T redirect
+  // Let each component decide how to handle 401
   if (response.status === 401 && !init?.skipAuth) {
     const hadToken = localStorage.getItem("med_token");
     if (hadToken) {
       localStorage.removeItem("med_token");
       localStorage.removeItem("med_user");
-      window.location.href = "/";
+      // Don't redirect - let React handle the state change
     }
   }
 

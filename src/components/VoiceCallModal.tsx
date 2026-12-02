@@ -1,6 +1,7 @@
      import React, { useState, useRef, useEffect } from "react";
 import { Mic, Square, Loader2, PhoneCall, Volume2 } from "lucide-react";
 import { VoiceCallRecord } from "../types";
+import { api } from "../lib/api";
 
 interface VoiceCallModalProps {
   isOpen: boolean;
@@ -81,14 +82,10 @@ export default function VoiceCallModal({ isOpen, onClose, patientId, doctorId, o
       reader.onloadend = async () => {
         const base64Audio = reader.result as string;
         try {
-          const res = await fetch("/api/calls", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              patientId,
-              doctorId,
-              audioData: base64Audio
-            })
+          const res = await api.post("/api/calls", {
+            patientId,
+            doctorId,
+            audioData: base64Audio
           });
 
           if (!res.ok) throw new Error("فشل معالجة المكالمة");

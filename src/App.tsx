@@ -13,6 +13,14 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"dashboard">("dashboard");
 
+  // Define handleLogout first so it can be used in useEffect
+  const handleLogout = () => {
+    setSocketAuthToken(null);
+    setUser(null);
+    setToken(null);
+    localStorage.clear();
+  };
+
   // Load existing session on boot
   useEffect(() => {
     const savedUser = localStorage.getItem("med_user");
@@ -23,20 +31,33 @@ export default function App() {
         setUser(parsedUser);
         setToken(savedToken);
         setSocketAuthToken(savedToken); // T2.9: Set socket token on load
+        
+        // Verify token is still valid
         api.get("/api/auth/me")
           .then(async response => {
-            // T2.9: Handle 401 unauthorized by logging out
             if (response.status === 401) {
-              handleLogout();
+              // Token expired or invalid - clear and stay on login page
+              console.log("Session expired, please login again");
+              localStorage.clear();
+              setUser(null);
+              setToken(null);
+              setSocketAuthToken(null);
               return;
             }
-            if (!response.ok) return;
+            if (!response.ok) {
+              console.warn("Could not verify session");
+              return;
+            }
             const currentUser = await response.json() as User;
             setUser(currentUser);
             localStorage.setItem("med_user", JSON.stringify(currentUser));
           })
-          .catch(error => console.error("Could not refresh the signed-in user profile:", error));
+          .catch(error => {
+            console.error("Could not refresh the signed-in user profile:", error);
+            // Keep the saved user for offline/demo mode
+          });
       } catch (err) {
+        console.error("Invalid saved session data:", err);
         localStorage.clear();
       }
     }
@@ -70,13 +91,6 @@ export default function App() {
     setSocketAuthToken(newToken);
     
     setActiveTab("dashboard");
-  };
-
-  const handleLogout = () => {
-    setSocketAuthToken(null);
-    setUser(null);
-    setToken(null);
-    localStorage.clear();
   };
 
   if (!user) {

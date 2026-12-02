@@ -12,6 +12,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, PieChart, Pie, Cell
 } from "recharts";
+import { api } from "../lib/api";
 
 interface DoctorDashboardProps {
   user: User;
@@ -128,9 +129,9 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
     try {
       // Use allSettled so one failing endpoint doesn't blank out the whole dashboard
       const [statsRes, scansRes, patientsRes] = await Promise.allSettled([
-        fetch("/api/dashboard/stats"),
-        fetch("/api/scans"),
-        fetch("/api/patients")
+        api.get("/api/dashboard/stats"),
+        api.get("/api/scans"),
+        api.get("/api/patients")
       ]);
 
       const problems: string[] = [];
@@ -179,7 +180,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
   useEffect(() => {
     const loadVerification = async () => {
       try {
-        const response = await fetch("/api/doctor-verifications/me");
+        const response = await api.get("/api/doctor-verifications/me");
         if (response.ok) setVerificationRequest(await response.json());
       } catch {
         setVerificationRequest(null);
@@ -201,7 +202,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
     if (!pendingDeleteId) return;
     setDeleteLoading(true);
     try {
-      const response = await fetch(`/api/scans/${pendingDeleteId}`, { method: "DELETE" });
+      const response = await api.delete(`/api/scans/${pendingDeleteId}`);
       if (!response.ok) throw new Error("تعذر إتمام عملية حذف السجل.");
       pushToast("تم حذف السجل الطبي بنجاح.", "success");
       setPendingDeleteId(null);

@@ -4,6 +4,7 @@ import {
   ShieldAlert, Settings, HardDrive, Cpu, Terminal, Users, 
   Activity, RefreshCcw, Search, Eye, Radio, Sparkles, Check, Ban, RotateCcw
 } from "lucide-react";
+import { api } from "../lib/api";
 
 interface AdminPanelProps {
   user: User;
@@ -78,7 +79,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
     setLoading(true);
     
     // Fetch patient list for user management UI
-    fetch("/api/patients")
+    api.get("/api/patients")
       .then(res => res.json())
       .then(patList => {
         setUsersList(patList);
@@ -87,7 +88,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
       .finally(() => setLoading(false));
 
     // Fetch aggregated stats from server
-    fetch("/api/admin/stats")
+    api.get("/api/admin/stats")
       .then(res => res.json())
       .then(stats => {
         setScansCount(stats.scansCount);
@@ -96,7 +97,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
   };
 
   const fetchLogs = () => {
-    fetch("/api/audit-logs")
+    api.get("/api/audit-logs")
       .then(async res => {
         if (!res.ok) throw new Error("تعذر تحميل سجل التدقيق.");
         return res.json();
@@ -115,7 +116,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
       status: verificationStatus,
       search: verificationSearch
     });
-    const response = await fetch(`/api/admin/doctor-verifications?${params}`);
+    const response = await api.get(`/api/admin/doctor-verifications?${params}`);
     if (!response.ok) throw new Error("تعذر تحميل طلبات التحقق.");
     const data = await response.json();
     setVerificationRequests(data.requests);
@@ -123,7 +124,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
   };
 
   const fetchDoctorAccounts = async () => {
-    const response = await fetch(`/api/admin/doctors?status=${encodeURIComponent(doctorFilterStatus)}`);
+    const response = await api.get(`/api/admin/doctors?status=${encodeURIComponent(doctorFilterStatus)}`);
     if (!response.ok) throw new Error("تعذر تحميل حسابات الأطباء.");
     setDoctorAccounts(await response.json());
     setDoctorAccountsError(null);
@@ -138,10 +139,9 @@ export default function AdminPanel({ user }: AdminPanelProps) {
       return;
     }
 
-    const response = await fetch(`/api/admin/doctors/${encodeURIComponent(doctor.id)}/status`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, reason })
+    const response = await api.post(`/api/admin/doctors/${encodeURIComponent(doctor.id)}/status`, {
+      status,
+      reason
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "تعذر تحديث حالة الطبيب.");
@@ -149,7 +149,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
   };
 
   const openVerification = async (id: string) => {
-    const response = await fetch(`/api/admin/doctor-verifications/${id}`);
+    const response = await api.get(`/api/admin/doctor-verifications/${id}`);
     if (!response.ok) throw new Error("تعذر تحميل تفاصيل الطلب.");
     const data = await response.json();
     setSelectedVerification(data);
@@ -170,14 +170,10 @@ export default function AdminPanel({ user }: AdminPanelProps) {
       alert("يرجى كتابة المعلومات الإضافية المطلوبة.");
       return;
     }
-    const response = await fetch(`/api/admin/doctor-verifications/${selectedVerification.id}/decision`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action,
-        note: reviewNote,
-        reason: rejectionReason
-      })
+    const response = await api.post(`/api/admin/doctor-verifications/${selectedVerification.id}/decision`, {
+      action,
+      note: reviewNote,
+      reason: rejectionReason
     });
     if (!response.ok) {
       const data = await response.json();

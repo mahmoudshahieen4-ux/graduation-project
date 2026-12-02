@@ -27,6 +27,7 @@ import { useNotifications } from "../hooks/useNotifications";
 import PatientDoctorChat from "./PatientDoctorChat";
 import MedicalChatbot from "./MedicalChatbotPanel";
 import { PatientNotificationBell } from "./PatientNotificationBell";
+import { api } from "../lib/api";
 
 /* ------------------------------------------------------------------ */
 /*  Types local to this view (safe additions — wire into ../types     */
@@ -78,7 +79,7 @@ export default function PatientView({ user }: PatientViewProps) {
   /*  data fetching                                                      */
   /* ------------------------------------------------------------------ */
   const fetchMyScans = () => {
-    fetch(`/api/scans?patientId=${user.id}`)
+    api.get(`/api/scans?patientId=${user.id}`)
       .then((res) => res.json())
       .then((data) => {
         setScansList(data);
@@ -114,10 +115,8 @@ export default function PatientView({ user }: PatientViewProps) {
     reader.onloadend = () => {
       const dataUrl = reader.result as string;
       setAvatarUrl(dataUrl);
-      fetch(`/api/patients/${user.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ avatarUrl: dataUrl })
+      api.patch(`/api/patients/${user.id}`, {
+        avatarUrl: dataUrl
       }).catch((err) => console.error("فشل حفظ الصورة الشخصية:", err));
     };
     reader.readAsDataURL(file);
@@ -132,11 +131,8 @@ export default function PatientView({ user }: PatientViewProps) {
     };
     setEditablePatient({ ...editablePatient, ...updated });
     setIsEditingProfile(false);
-    fetch(`/api/patients/${user.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updated)
-    }).catch((err) => console.error("فشل حفظ بيانات المريض:", err));
+    api.patch(`/api/patients/${user.id}`, updated)
+      .catch((err) => console.error("فشل حفظ بيانات المريض:", err));
   };
 
   const removePatientFile = (scanId: string) => {
@@ -151,15 +147,11 @@ export default function PatientView({ user }: PatientViewProps) {
     }
 
     try {
-      const response = await fetch("/api/scans/raw", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patientId: user.id,
-          scanType,
-          specialty: scanSpecialty,
-          imageUrl: customFileBase64
-        })
+      const response = await api.post("/api/scans/raw", {
+        patientId: user.id,
+        scanType,
+        specialty: scanSpecialty,
+        imageUrl: customFileBase64
       });
       if (!response.ok) {
         const error = await response.json();
@@ -207,18 +199,14 @@ export default function PatientView({ user }: PatientViewProps) {
     }, 900);
 
     try {
-      const response = await fetch("/api/diagnose", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patientId: user.id,
-          patientName: editablePatient.name,
-          patientAge: editablePatient.age,
-          patientGender: editablePatient.gender,
-          scanType: overrideScanType || scanType,
-          specialty: scanSpecialty,
-          imageUrl: targetImage
-        })
+      const response = await api.post("/api/diagnose", {
+        patientId: user.id,
+        patientName: editablePatient.name,
+        patientAge: editablePatient.age,
+        patientGender: editablePatient.gender,
+        scanType: overrideScanType || scanType,
+        specialty: scanSpecialty,
+        imageUrl: targetImage
       });
       if (!response.ok) {
         const errJson = await response.json();

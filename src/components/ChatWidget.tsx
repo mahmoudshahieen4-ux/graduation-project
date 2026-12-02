@@ -10,6 +10,7 @@ import {
   SpeechRecognitionLike,
   SpeechRecognitionWindow
 } from "../lib/speech-recognition";
+import { api } from "../lib/api";
 
 // ---------- Local types (chat-specific, not in the shared types file) ----------
 export interface ChatMessage {
@@ -102,7 +103,7 @@ export default function ChatWidget({
     }
     (async () => {
       try {
-        const res = await fetch("/api/patients");
+        const res = await api.get("/api/patients");
         if (res.ok) setPatients(await res.json());
       } catch {
         // silently ignored — conversations list still works from /api/conversations alone
@@ -114,7 +115,7 @@ export default function ChatWidget({
   const fetchConversations = useCallback(async (isBackground = false) => {
     if (!isBackground) setPanelLoading(true);
     try {
-      const res = await fetch("/api/conversations");
+      const res = await api.get("/api/conversations");
       if (!res.ok) throw new Error("تعذر تحميل قائمة المحادثات.");
       const data: ConversationMeta[] = await res.json();
       setConversations(data);
@@ -179,16 +180,15 @@ export default function ChatWidget({
 
   const markConversationRead = useCallback((patientId: string) => {
     setConversations(prev => prev.map(c => c.patientId === patientId ? { ...c, unreadCount: 0 } : c));
-    fetch(`/api/conversations/${patientId}/read`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ readerId: doctorId, role: "doctor" })
+    api.post(`/api/conversations/${patientId}/read`, {
+      readerId: doctorId,
+      role: "doctor"
     }).catch(() => {});
   }, [doctorId]);
 
   const loadMessages = useCallback(async (patientId: string) => {
     try {
-      const res = await fetch(`/api/conversations/${patientId}/messages`);
+      const res = await api.get(`/api/conversations/${patientId}/messages`);
       if (!res.ok) throw new Error("تعذر تحميل الرسائل.");
       const messages: ChatMessage[] = await res.json();
       setOpenWindows(prev => prev.map(w =>
@@ -384,10 +384,10 @@ export default function ChatWidget({
     ));
 
     try {
-      const res = await fetch(`/api/conversations/${patientId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, senderId: doctorId, senderRole: "doctor" })
+      const res = await api.post(`/api/conversations/${patientId}/messages`, {
+        text,
+        senderId: doctorId,
+        senderRole: "doctor"
       });
       if (!res.ok) throw new Error("تعذر إرسال الرسالة.");
       const saved: ChatMessage = await res.json();

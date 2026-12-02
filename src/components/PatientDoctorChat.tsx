@@ -3,6 +3,7 @@ import { Send, Loader2, Stethoscope, Phone, Video, Mic, MicOff, X } from "lucide
 import { useLiveCall } from "../hooks/useLiveCall";
 import LiveCallModal from "./LiveCallModal";
 import { createSpeechRecognition, SpeechRecognitionLike, SpeechRecognitionWindow } from "../lib/speech-recognition";
+import { api } from "../lib/api";
 
 interface StoredChatMessage {
   id: string;
@@ -48,8 +49,8 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
     setLoading(true);
     try {
       const [doctorsRes, summaryRes] = await Promise.all([
-        fetch("/api/doctors"),
-        fetch(`/api/conversations/${patientId}/patient-summary${doctorId ? `?doctorId=${encodeURIComponent(doctorId)}` : ""}`)
+        api.get("/api/doctors"),
+        api.get(`/api/conversations/${patientId}/patient-summary${doctorId ? `?doctorId=${encodeURIComponent(doctorId)}` : ""}`)
       ]);
 
       if (doctorsRes.ok) {
@@ -67,10 +68,8 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
       }
 
       // mark as read for the patient
-      fetch(`/api/conversations/${patientId}/read`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: "patient" })
+      api.post(`/api/conversations/${patientId}/read`, {
+        role: "patient"
       }).catch(() => {});
 
       setError(null);
@@ -166,15 +165,11 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
     setSending(true);
     setDraft("");
     try {
-      const res = await fetch(`/api/conversations/${patientId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text,
-          senderId: patientId,
-          senderRole: "patient",
-          recipientDoctorId: doctor?.id
-        })
+      const res = await api.post(`/api/conversations/${patientId}/messages`, {
+        text,
+        senderId: patientId,
+        senderRole: "patient",
+        recipientDoctorId: doctor?.id
       });
       if (!res.ok) throw new Error();
       const saved = await res.json();
