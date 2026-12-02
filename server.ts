@@ -4691,10 +4691,9 @@ async function startServer() {
   try {
     await connectDatabase();
   } catch (error) {
-    console.error(
-      "MongoDB connection failed; continuing in offline mode:",
-      error,
-    );
+    console.error("⚠️  MongoDB connection failed:", error instanceof Error ? error.message : error);
+    console.log("   Continuing in demo mode with in-memory storage.");
+    console.log("   To enable MongoDB: Set valid MONGODB_URI in .env file");
     mongoEnabled = false;
   }
   if (process.env.NODE_ENV !== "production") {
