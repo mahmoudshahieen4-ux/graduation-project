@@ -365,22 +365,25 @@ export default function PatientView({ user }: PatientViewProps) {
           {activeTab === "scan" && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
               <div className="xl:col-span-1 space-y-6">
-                <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
-                  <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 hover:border-[#0FA3A3]/50 bg-slate-50/40 p-4 rounded-xl cursor-pointer transition-colors group">
-                    <div className="flex justify-center items-center p-4 w-full">
-                      <span className="text-base font-extrabold text-[#0F8F8F] bg-[#0FA3A3]/10 px-6 py-3 rounded-xl border border-[#0FA3A3]/30 text-center block">
+                <div className="bg-white border border-slate-200/80 rounded-3xl p-6 card-shadow-lg hover:shadow-xl transition-all duration-300 space-y-5">
+                  <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-blue-400 bg-gradient-to-br from-blue-50/30 to-teal-50/30 hover:from-blue-50 hover:to-teal-50 p-6 rounded-2xl cursor-pointer transition-all duration-300 group">
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-teal-500 flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300">
+                        <Camera className="w-8 h-8 text-white" />
+                      </div>
+                      <span className="text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-600 text-center">
                         رفع صورة أشعة طبية أو تحليل طبي
                       </span>
+                      <span className="text-[10px] text-slate-500 font-semibold mt-1">يدعم PNG, JPG, JPEG, PDF</span>
                     </div>
-                    <span className="text-[9px] text-slate-400 mt-1">يدعم PNG, JPG, JPEG, PDF</span>
                     <input type="file" accept="image/*,application/pdf" onChange={handleFileChange} className="hidden" />
                   </label>
                   <button
                     type="button"
                     onClick={() => scanCameraInputRef.current?.click()}
-                    className="w-full py-3 border border-[#0FA3A3]/30 bg-[#0FA3A3]/5 text-[#0F8F8F] font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 hover:bg-[#0FA3A3]/10 transition"
+                    className="w-full py-3.5 border-2 border-blue-300/50 bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-sm rounded-2xl flex items-center justify-center gap-2 transition-all duration-300 hover:scale-105 hover:shadow-md"
                   >
-                    <Camera className="w-4 h-4" />
+                    <Camera className="w-5 h-5" />
                     التصوير مباشرة من الكاميرا
                   </button>
                   <input
@@ -392,13 +395,14 @@ export default function PatientView({ user }: PatientViewProps) {
                     className="hidden"
                   />
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
+                    <label className="block text-xs font-black text-slate-700 mb-2.5 flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-blue-500" />
                       تخصص الأشعة أو التحليل
                     </label>
                     <select
                       value={scanSpecialty}
                       onChange={(event) => setScanSpecialty(event.target.value)}
-                      className="w-full border border-slate-200 bg-white rounded-xl px-3 py-2.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-[#0FA3A3]/30"
+                      className="w-full border-2 border-slate-300 bg-white rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all duration-300"
                     >
                       <option value="cardiology">القلب والأوعية الدموية</option>
                       <option value="pulmonology">الصدر والرئة</option>
@@ -412,27 +416,27 @@ export default function PatientView({ user }: PatientViewProps) {
                     </select>
                   </div>
                   {customFileBase64 && (
-                    <div className="mt-2 text-xs bg-emerald-50 text-emerald-600 p-2.5 border border-emerald-100 rounded-xl flex items-center justify-between">
-                      <span className="font-medium">تم رفع وتشفير الملف الخاص بك</span>
-                      <span className="font-extrabold">✓ جاهز للتحليل</span>
+                    <div className="text-xs bg-gradient-to-r from-emerald-50 to-green-50 text-emerald-700 p-3.5 border-2 border-emerald-200 rounded-2xl flex items-center justify-between shadow-sm animate-slide-in">
+                      <span className="font-bold">تم رفع وتشفير الملف الخاص بك</span>
+                      <span className="font-black text-emerald-600">✓ جاهز للتحليل</span>
                     </div>
                   )}
                   {uploadError && (
-                    <p className="text-xs text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-xl leading-relaxed">
+                    <p className="text-xs text-rose-700 bg-rose-50 border-2 border-rose-200 p-3.5 rounded-2xl leading-relaxed font-semibold animate-slide-in">
                       ⚠️ {uploadError}
                     </p>
                   )}
                   <button
                     onClick={handleRunAnalysis}
                     disabled={scanning}
-                    className="w-full mt-2 py-3.5 bg-gradient-to-r from-[#0FA3A3] to-[#0F2A43] font-extrabold text-white text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-transform hover:-translate-y-0.5"
+                    className="w-full mt-2 py-4 bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500 hover:from-blue-700 hover:via-blue-600 hover:to-teal-600 font-black text-white text-sm rounded-2xl shadow-lg hover:shadow-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 btn-hover-lift"
                   >
-                    <Activity className={`w-4 h-4 ${scanning ? "animate-spin" : ""}`} />
+                    <Activity className={`w-5 h-5 ${scanning ? "animate-spin" : ""}`} />
                     <span>{scanning ? "جاري تشخيص الأشعة..." : "تحليل الأشعة بالذكاء الاصطناعي"}</span>
                   </button>
                   <button
                     onClick={addRawFileToHistory}
-                    className="w-full py-2.5 bg-white border border-slate-200 font-bold text-slate-600 text-[11px] rounded-xl hover:bg-slate-50 transition"
+                    className="w-full py-3 bg-white border-2 border-slate-300 hover:border-slate-400 font-bold text-slate-700 hover:text-slate-900 text-xs rounded-2xl hover:bg-slate-50 transition-all duration-300 hover:shadow-md"
                   >
                     حفظ الملف في السجل بدون تحليل
                   </button>
