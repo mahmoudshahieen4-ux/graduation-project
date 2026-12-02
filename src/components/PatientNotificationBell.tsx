@@ -1,5 +1,5 @@
 import React from "react";
-import { Bell, X } from "lucide-react";
+import { Bell, X, Check, AlertCircle, Upload, CheckCircle, Info } from "lucide-react";
 
 interface Notification {
   id: string;
@@ -15,81 +15,224 @@ interface PatientNotificationBellProps {
   showPanel: boolean;
   setShowPanel: (v: boolean) => void;
   onNotificationOpen?: () => void;
+  notifications?: Notification[];
+  onMarkAsRead?: (id: string) => void;
+  onMarkAllAsRead?: () => void;
 }
 
-export function PatientNotificationBell({ unreadCount, showPanel, setShowPanel, onNotificationOpen }: PatientNotificationBellProps) {
+const getNotificationIcon = (type: string) => {
+  switch (type) {
+    case "upload":
+      return <Upload className="w-5 h-5 text-blue-500" />;
+    case "approval":
+      return <CheckCircle className="w-5 h-5 text-green-500" />;
+    case "verification":
+      return <AlertCircle className="w-5 h-5 text-amber-500" />;
+    default:
+      return <Info className="w-5 h-5 text-slate-500" />;
+  }
+};
+
+const getNotificationBg = (type: string) => {
+  switch (type) {
+    case "upload":
+      return "bg-blue-50 border-blue-100";
+    case "approval":
+      return "bg-green-50 border-green-100";
+    case "verification":
+      return "bg-amber-50 border-amber-100";
+    default:
+      return "bg-slate-50 border-slate-100";
+  }
+};
+
+const formatTimeAgo = (dateString: string) => {
+  const date = new Date(dateString);
+  const now = new Date();
+  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+  
+  if (seconds < 60) return "الآن";
+  if (seconds < 3600) return `منذ ${Math.floor(seconds / 60)} دقيقة`;
+  if (seconds < 86400) return `منذ ${Math.floor(seconds / 3600)} ساعة`;
+  return `منذ ${Math.floor(seconds / 86400)} يوم`;
+};
+
+export function PatientNotificationBell({ 
+  unreadCount, 
+  showPanel, 
+  setShowPanel, 
+  onNotificationOpen,
+  notifications = [],
+  onMarkAsRead,
+  onMarkAllAsRead
+}: PatientNotificationBellProps) {
+  
+  const displayNotifications = notifications.slice(0, 5); // Show only 5 recent
+  
   return (
-    <div className="relative flex items-center gap-2">
+    <div className="relative">
+      {/* Notification Bell Button - Stunning Design */}
       <button
         onClick={(e) => {
           e.stopPropagation();
           setShowPanel(!showPanel);
         }}
-        className="flex items-center justify-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium transition-all cursor-pointer hover:bg-slate-100 hover:text-slate-800 relative z-10"
+        className="relative flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-50 to-teal-50 hover:from-blue-100 hover:to-teal-100 border border-blue-200/50 shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer group"
         aria-label="الإشعارات"
       >
-        <Bell className="w-4 h-4" aria-hidden="true" />
-        <span className="relative">
-          {unreadCount > 0 && (
-            <span
-              className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white bg-blue-500 animate-pulse"
-              title="إشعارات جديدة"
-            />
-          )}
-          {unreadCount > 0 && (
-            <span
-              className="absolute -top-1.5 -right-1.5 w-3 h-3 rounded-full border-2 border-white bg-red-500 animate-pulse"
-              title="إشعارات عاجلة"
-            />
-          )}
-        </span>
+        <Bell className={`w-5 h-5 text-blue-600 transition-transform duration-300 ${showPanel ? 'rotate-12' : 'group-hover:rotate-12'}`} />
+        
+        {/* Unread Badge - Animated */}
+        {unreadCount > 0 && (
+          <>
+            {/* Pulsing ring */}
+            <span className="absolute top-0 right-0 w-5 h-5 rounded-full bg-red-500 opacity-20 animate-ping"></span>
+            {/* Badge */}
+            <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-gradient-to-br from-red-500 to-rose-600 text-white text-[10px] font-black shadow-lg animate-bounce-in border-2 border-white">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          </>
+        )}
       </button>
 
+      {/* Notification Panel - Stunning Design */}
       {showPanel && (
-        <div
-          className="absolute right-0 mt-2 w-80 rounded-2xl bg-white shadow-2xl border border-slate-200 z-20 animate-fade-in"
-          dir="rtl"
-        >
-          <div className="p-4 border-b border-slate-100">
-            <h4 className="font-extrabold text-slate-800 text-sm">الإشعارات</h4>
-            <button
-              onClick={() => setShowPanel(false)}
-              className="ml-auto text-slate-400 hover:text-slate-800 text-xs font-bold transition-pointer"
-              aria-label="إغلاق الإشعارات"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
-
-          {unreadCount === 0 ? (
-            <div className="p-6 text-center text-slate-400">
-              <Bell className="w-8 h-8 mx-auto mb-2" aria-hidden="true" />
-              <p>لا توجد إشعارات جديدة</p>
+        <>
+          {/* Backdrop */}
+          <div 
+            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm animate-fade-in"
+            onClick={() => setShowPanel(false)}
+          />
+          
+          {/* Panel */}
+          <div
+            className="absolute left-0 top-14 w-96 max-h-[600px] rounded-3xl bg-white/95 backdrop-blur-xl shadow-2xl border border-white/50 z-50 animate-scale-in overflow-hidden"
+            dir="rtl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header - Gradient */}
+            <div className="relative p-5 bg-gradient-to-br from-blue-500 to-teal-500 text-white overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-600/50 to-teal-600/50 animate-gradient-shift"></div>
+              <div className="relative flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                    <Bell className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-black text-base">الإشعارات</h4>
+                    <p className="text-xs text-white/80">
+                      {unreadCount > 0 ? `${unreadCount} جديد` : 'لا توجد إشعارات جديدة'}
+                    </p>
+                  </div>
+                </div>
+                
+                <button
+                  onClick={() => setShowPanel(false)}
+                  className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-sm flex items-center justify-center transition-all duration-200 cursor-pointer"
+                  aria-label="إغلاق"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-          ) : (
-            <div className="p-2">
-              <span className="text-[10px] text-slate-500">لديك {unreadCount} إشعار جديد</span>
-            </div>
-          )}
 
-          <div className="pt-3 flex justify-between">
-            <button
-              onClick={() => {
-                onNotificationOpen?.();
-                setShowPanel(false);
-              }}
-              className="text-[10px] text-blue-600 hover:underline"
-            >
-              عرض جميع الإشعارات
-            </button>
-            <button
-              onClick={() => setShowPanel(false)}
-              className="text-[10px] text-slate-400 hover:underline"
-            >
-              إغلاق
-            </button>
+            {/* Notifications List */}
+            <div className="max-h-[400px] overflow-y-auto">
+              {displayNotifications.length === 0 ? (
+                /* Empty State - Beautiful */
+                <div className="p-12 text-center">
+                  <div className="relative inline-block mb-4">
+                    <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-2xl"></div>
+                    <div className="relative w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-blue-100 to-teal-100 flex items-center justify-center">
+                      <Bell className="w-8 h-8 text-blue-500" />
+                    </div>
+                  </div>
+                  <p className="text-slate-600 font-semibold mb-1">لا توجد إشعارات</p>
+                  <p className="text-slate-400 text-sm">ستظهر إشعاراتك هنا</p>
+                </div>
+              ) : (
+                <div className="p-3 space-y-2">
+                  {displayNotifications.map((notification, index) => (
+                    <div
+                      key={notification.id}
+                      className={`group relative p-4 rounded-2xl border transition-all duration-300 cursor-pointer hover:shadow-lg animate-slide-in ${
+                        notification.read 
+                          ? 'bg-white border-slate-100 hover:border-slate-200' 
+                          : `${getNotificationBg(notification.type)} border-2 hover:scale-[1.02]`
+                      }`}
+                      style={{ animationDelay: `${index * 50}ms` }}
+                      onClick={() => onMarkAsRead?.(notification.id)}
+                    >
+                      {/* Unread Indicator */}
+                      {!notification.read && (
+                        <div className="absolute top-4 left-4 w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse"></div>
+                      )}
+                      
+                      <div className="flex gap-3">
+                        {/* Icon */}
+                        <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-white shadow-sm flex items-center justify-center">
+                          {getNotificationIcon(notification.type)}
+                        </div>
+                        
+                        {/* Content */}
+                        <div className="flex-1 min-w-0">
+                          <h5 className="font-bold text-slate-800 text-sm mb-1 truncate">
+                            {notification.title}
+                          </h5>
+                          <p className="text-slate-600 text-xs leading-relaxed line-clamp-2">
+                            {notification.message}
+                          </p>
+                          <span className="inline-block mt-2 text-[10px] text-slate-400 font-medium">
+                            {formatTimeAgo(notification.createdAt)}
+                          </span>
+                        </div>
+                        
+                        {/* Mark as Read */}
+                        {!notification.read && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onMarkAsRead?.(notification.id);
+                            }}
+                            className="flex-shrink-0 w-7 h-7 rounded-lg bg-blue-500/10 hover:bg-blue-500 text-blue-600 hover:text-white flex items-center justify-center transition-all duration-200 opacity-0 group-hover:opacity-100"
+                            aria-label="تعليم كمقروء"
+                          >
+                            <Check className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer Actions */}
+            {displayNotifications.length > 0 && (
+              <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                <button
+                  onClick={() => {
+                    onNotificationOpen?.();
+                    setShowPanel(false);
+                  }}
+                  className="text-sm font-bold text-blue-600 hover:text-blue-700 transition-colors"
+                >
+                  عرض الكل ({notifications.length})
+                </button>
+                
+                {unreadCount > 0 && (
+                  <button
+                    onClick={() => onMarkAllAsRead?.()}
+                    className="text-sm font-semibold text-slate-600 hover:text-slate-800 flex items-center gap-1 transition-colors"
+                  >
+                    <Check className="w-4 h-4" />
+                    تعليم الكل كمقروء
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-        </div>
+        </>
       )}
     </div>
   );

@@ -302,17 +302,17 @@ export default function PatientView({ user }: PatientViewProps) {
             />
           </nav>
 
-          {/* patient mini card - Enhanced */}
+          {/* patient mini card - Enhanced with premium hover */}
           <button
             onClick={() => setActiveTab("profile")}
-            className="w-full bg-white border border-slate-200/80 rounded-3xl p-4 flex items-center gap-3 text-right card-shadow-md hover:card-shadow-lg hover:border-blue-300/50 transition-all duration-300 group animate-slide-in"
+            className="w-full bg-white border border-slate-200/80 rounded-3xl p-4 flex items-center gap-3 text-right card-shadow-md hover:card-shadow-lg hover:border-blue-300/50 transition-all duration-500 group animate-slide-in hover-lift"
             style={{animationDelay: '0.2s'}}
           >
-            <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 group-hover:border-blue-300 transition-colors shadow-sm">
+            <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-100 flex items-center justify-center shrink-0 group-hover:border-blue-300 transition-all duration-300 shadow-sm group-hover:scale-110 group-hover:rotate-3">
               {avatarUrl ? (
                 <img src={avatarUrl} className="w-full h-full object-cover" alt="صورة المريض" />
               ) : (
-                <UserIcon className="w-6 h-6 text-slate-400" />
+                <UserIcon className="w-6 h-6 text-slate-400 group-hover:text-blue-500 transition-colors" />
               )}
             </div>
             <div className="min-w-0 flex-1">
@@ -365,25 +365,26 @@ export default function PatientView({ user }: PatientViewProps) {
           {activeTab === "scan" && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
               <div className="xl:col-span-1 space-y-6">
-                <div className="bg-white border border-slate-200/80 rounded-3xl p-6 card-shadow-lg hover:shadow-xl transition-all duration-300 space-y-5">
-                  <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-blue-400 bg-gradient-to-br from-blue-50/30 to-teal-50/30 hover:from-blue-50 hover:to-teal-50 p-6 rounded-2xl cursor-pointer transition-all duration-300 group">
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-teal-500 flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300">
+                <div className="bg-white border border-slate-200/80 rounded-3xl p-6 card-shadow-lg hover:shadow-xl transition-all duration-500 space-y-5 hover-lift animate-slide-in">
+                  <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-blue-400 bg-gradient-to-br from-blue-50/30 to-teal-50/30 hover:from-blue-50 hover:to-teal-50 p-6 rounded-2xl cursor-pointer transition-all duration-500 group relative overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-br from-blue-400/0 to-teal-400/0 group-hover:from-blue-400/5 group-hover:to-teal-400/5 transition-all duration-500"></div>
+                    <div className="flex flex-col items-center gap-3 relative z-10">
+                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-teal-500 flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 animate-gradient-shift" style={{backgroundSize: '200% 200%'}}>
                         <Camera className="w-8 h-8 text-white" />
                       </div>
-                      <span className="text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-600 text-center">
+                      <span className="text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-600 text-center group-hover:from-blue-700 group-hover:to-teal-700 transition-all">
                         رفع صورة أشعة طبية أو تحليل طبي
                       </span>
-                      <span className="text-[10px] text-slate-500 font-semibold mt-1">يدعم PNG, JPG, JPEG, PDF</span>
+                      <span className="text-[10px] text-slate-500 font-semibold mt-1 group-hover:text-slate-700 transition-colors">يدعم PNG, JPG, JPEG, PDF</span>
                     </div>
                     <input type="file" accept="image/*,application/pdf" onChange={handleFileChange} className="hidden" />
                   </label>
                   <button
                     type="button"
                     onClick={() => scanCameraInputRef.current?.click()}
-                    className="w-full py-3.5 border-2 border-blue-300/50 bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-sm rounded-2xl flex items-center justify-center gap-2 transition-all duration-300 hover:scale-105 hover:shadow-md"
+                    className="w-full py-3.5 border-2 border-blue-300/50 bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-sm rounded-2xl flex items-center justify-center gap-2 transition-all duration-500 hover:scale-105 hover:shadow-md btn-magnetic ripple-container"
                   >
-                    <Camera className="w-5 h-5" />
+                    <Camera className="w-5 h-5 icon-float" />
                     التصوير مباشرة من الكاميرا
                   </button>
                   <input
@@ -416,20 +417,26 @@ export default function PatientView({ user }: PatientViewProps) {
                     </select>
                   </div>
                   {customFileBase64 && (
-                    <div className="text-xs bg-gradient-to-r from-emerald-50 to-green-50 text-emerald-700 p-3.5 border-2 border-emerald-200 rounded-2xl flex items-center justify-between shadow-sm animate-slide-in">
+                    <div className="text-xs bg-gradient-to-r from-emerald-50 to-green-50 text-emerald-700 p-3.5 border-2 border-emerald-200 rounded-2xl flex items-center justify-between shadow-sm animate-bounce-in success-enter">
                       <span className="font-bold">تم رفع وتشفير الملف الخاص بك</span>
-                      <span className="font-black text-emerald-600">✓ جاهز للتحليل</span>
+                      <span className="font-black text-emerald-600 flex items-center gap-1">
+                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                          <path className="checkmark-path" d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                        جاهز للتحليل
+                      </span>
                     </div>
                   )}
                   {uploadError && (
-                    <p className="text-xs text-rose-700 bg-rose-50 border-2 border-rose-200 p-3.5 rounded-2xl leading-relaxed font-semibold animate-slide-in">
+                    <p className="text-xs text-rose-700 bg-rose-50 border-2 border-rose-200 p-3.5 rounded-2xl leading-relaxed font-semibold animate-slide-in error-shake">
                       ⚠️ {uploadError}
                     </p>
                   )}
                   <button
                     onClick={handleRunAnalysis}
                     disabled={scanning}
-                    className="w-full mt-2 py-4 bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500 hover:from-blue-700 hover:via-blue-600 hover:to-teal-600 font-black text-white text-sm rounded-2xl shadow-lg hover:shadow-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 btn-hover-lift"
+                    className="w-full mt-2 py-4 bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500 hover:from-blue-700 hover:via-blue-600 hover:to-teal-600 font-black text-white text-sm rounded-2xl shadow-lg hover:shadow-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-500 btn-hover-lift btn-magnetic animate-gradient-shift ripple-container"
+                    style={{backgroundSize: '200% 200%'}}
                   >
                     <Activity className={`w-5 h-5 ${scanning ? "animate-spin" : ""}`} />
                     <span>{scanning ? "جاري تشخيص الأشعة..." : "تحليل الأشعة بالذكاء الاصطناعي"}</span>
