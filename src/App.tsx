@@ -124,10 +124,24 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50/30 via-white to-teal-50/30 text-slate-800 flex flex-col font-sans selection:bg-blue-500/10 selection:text-blue-600 animate-fade-in" dir="rtl">
+    <div className="min-h-screen relative text-slate-800 flex flex-col font-sans selection:bg-blue-500/10 selection:text-blue-600 animate-fade-in overflow-hidden" dir="rtl">
       
-      {/* GLOBAL Header Navigation: Enhanced Medical Design */}
-      <header className="glass sticky top-0 z-40 px-4 py-3.5 card-shadow-lg border-b border-blue-100/50">
+      {/* Stunning Animated Background - Medical Gradient Mesh */}
+      <div className="fixed inset-0 -z-10 overflow-hidden">
+        {/* Base gradient */}
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-50/80 via-white to-teal-50/80"></div>
+        
+        {/* Animated gradient orbs */}
+        <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-gradient-to-br from-blue-400/30 to-transparent rounded-full mix-blend-multiply filter blur-3xl animate-float-slow"></div>
+        <div className="absolute top-1/4 right-1/4 w-[600px] h-[600px] bg-gradient-to-br from-teal-400/30 to-transparent rounded-full mix-blend-multiply filter blur-3xl animate-float-slow" style={{animationDelay: '1s', animationDuration: '5s'}}></div>
+        <div className="absolute bottom-1/4 left-1/3 w-[550px] h-[550px] bg-gradient-to-br from-purple-400/20 to-transparent rounded-full mix-blend-multiply filter blur-3xl animate-float-slow" style={{animationDelay: '2s', animationDuration: '6s'}}></div>
+        
+        {/* Grid pattern overlay */}
+        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAxMCAwIEwgMCAwIDAgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk0YTNiOCIgc3Ryb2tlLXdpZHRoPSIwLjUiIG9wYWNpdHk9IjAuMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-40"></div>
+      </div>
+      
+      {/* GLOBAL Header Navigation: Stunning Glass Morphism */}
+      <header className="glass sticky top-0 z-40 px-4 py-3.5 card-shadow-xl border-b border-white/40 backdrop-blur-2xl animate-slide-down-fade">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           
           {/* Logo brand - Enhanced */}
