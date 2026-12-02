@@ -126,11 +126,15 @@ app.set("trust proxy", 1);
 const httpServer = http.createServer(app);
 
 // T3.2: Secure Socket.IO CORS
+// T3.9: Socket.IO hardening - size limits and rate limiting
 const io = new SocketIOServer(httpServer, {
   cors: { 
     origin: ALLOWED_ORIGINS,
     credentials: true,
   },
+  maxHttpBufferSize: 1024 * 1024, // T3.9: 1MB max per message
+  pingTimeout: 60000,
+  pingInterval: 25000,
 });
 io.use(async (socket, next) => {
   const token = socket.handshake.auth?.token;
@@ -4448,6 +4452,14 @@ io.on("connection", (socket) => {
       typeof recipientId === "string"
         ? liveCalls.get(liveCallKey(callerId, recipientId))
         : undefined;
+    
+    // T3.9: Validate SDP size (max 50KB)
+    const sdpString = typeof payload.sdp === "string" ? payload.sdp : JSON.stringify(payload.sdp || "");
+    if (sdpString.length > 50 * 1024) {
+      socket.emit("call:error", { message: "SDP size exceeds limit" });
+      return;
+    }
+    
     if (
       !call ||
       call.status !== "accepted" ||
@@ -4470,6 +4482,14 @@ io.on("connection", (socket) => {
       typeof recipientId === "string"
         ? liveCalls.get(liveCallKey(callerId, recipientId))
         : undefined;
+    
+    // T3.9: Validate SDP size (max 50KB)
+    const sdpString = typeof payload.sdp === "string" ? payload.sdp : JSON.stringify(payload.sdp || "");
+    if (sdpString.length > 50 * 1024) {
+      socket.emit("call:error", { message: "SDP size exceeds limit" });
+      return;
+    }
+    
     if (
       !call ||
       call.status !== "accepted" ||
@@ -4494,6 +4514,14 @@ io.on("connection", (socket) => {
         typeof recipientId === "string"
           ? liveCalls.get(liveCallKey(callerId, recipientId))
           : undefined;
+      
+      // T3.9: Validate candidate size (max 10KB)
+      const candidateString = typeof payload.candidate === "string" ? payload.candidate : JSON.stringify(payload.candidate || "");
+      if (candidateString.length > 10 * 1024) {
+        socket.emit("call:error", { message: "ICE candidate size exceeds limit" });
+        return;
+      }
+      
       if (
         !call ||
         call.status !== "accepted" ||
