@@ -2826,7 +2826,7 @@ app.post("/api/diagnose", requireAuth as any, diagnoseLimiter, async (req, res) 
 // ==========================================
 
 app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
-  const { messages, activeScanResult } = req.body;
+  const { messages, scanId } = req.body; // T3.5: Accept scanId instead of activeScanResult
   const authUser = (req as express.Request & { authUser?: any }).authUser;
   if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
     return res
@@ -2842,6 +2842,21 @@ app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
       .status(400)
       .json({ error: "تاريخ الرسائل مفقود أو غير منسق بشكل صحيح." });
   }
+  
+  // T3.5: Validate messages (last 10, max 2000 chars each)
+  if (messages.length > 10) {
+    return res.status(400).json({ error: "يتجاوز عدد الرسائل الحد المسموح." });
+  }
+  
+  for (const msg of messages) {
+    if (!msg.role || !["user", "model"].includes(msg.role)) {
+      return res.status(400).json({ error: "نوع رسالة غير صالح." });
+    }
+    if (typeof msg.text !== "string" || msg.text.length > 2000) {
+      return res.status(400).json({ error: "نص الرسالة غير صالح أو طويل جداً." });
+    }
+  }
+  
   if (!ai) {
     return res.status(503).json({ error: "مساعد Gemini غير متاح حالياً." });
   }
@@ -2851,16 +2866,26 @@ app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
 أنت تتحدث مع مريضك باللغة العربية السهلة المباشرة والمريحة والدافئة جداً والمليئة بالتعاطف الصادق.
 أجب عن الأسئلة العامة واشرح المعلومات بحذر، ولا تدّع أن أي تقييم أولي تشخيص معتمد.`;
 
-    if (activeScanResult) {
-      contextInstruction += `
+    // T3.5: Load scan from server if scanId provided, verify access
+    if (scanId && typeof scanId === "string") {
+      const scan = mongoEnabled
+        ? await MedicalScanModel.findOne({ id: scanId }).lean()
+        : scans.find((s) => s.id === scanId);
+      
+      if (scan && await hasPatientAccess(authUser, scan.patientId)) {
+        const result = scan.result;
+        if (result) {
+          contextInstruction += `
 المريض يعرض عليك حالياً تقييماً أولياً مولداً بالذكاء الاصطناعي وغير معتمد من طبيب:
-- التشخيص: ${activeScanResult.diagnosis}
-- نسبة الثقة: ${activeScanResult.confidence}%
-- مستوى الخطورة: ${activeScanResult.severity}
-- التخصص الموصى به: ${activeScanResult.recommendedSpecialty}
-- التقرير: ${activeScanResult.reportArabic}
-- الملاحظات: ${activeScanResult.findings?.join(" | ")}
-- التوصيات: ${activeScanResult.recommendations?.join(" | ")}`;
+- التشخيص: ${result.diagnosis}
+- نسبة الثقة: ${result.confidence}%
+- مستوى الخطورة: ${result.severity}
+- التخصص الموصى به: ${result.recommendedSpecialty}
+- التقرير: ${result.reportArabic}
+- الملاحظات: ${result.findings?.join(" | ")}
+- التوصيات: ${result.recommendations?.join(" | ")}`;
+        }
+      }
     } else {
       contextInstruction += `
 لا يوجد أي فحص طبي محدد معروض عليك حالياً. أجب عن أسئلة المريض الطبية العامة بمهنية واحترافية وبشكل مبسط.`;
