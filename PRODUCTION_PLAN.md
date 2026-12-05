@@ -333,3 +333,22 @@
 - Updated security audit documentation in `docs/ARCHITECTURE.md`
 - ✅ All 38 tests passing
 - **Security impact**: Closed IDOR vulnerabilities in call creation and other critical endpoints
+
+### step 1.3 — 2026-12-05 — Enhanced password security and login protection
+
+- **Decision**: Continued with bcrypt (already in use, industry standard with 12 rounds)
+- Implemented login lockout mechanism:
+  - Track failed login attempts per email (in-memory Map)
+  - Lock account for 15 minutes after 5 failed attempts
+  - Clear failed attempts counter on successful login
+  - Return 429 status with Arabic message showing remaining lockout time
+- Password rehashing on login:
+  - Automatically upgrades old bcrypt hashes to 12 rounds on successful login
+  - Detects rounds from hash prefix (`$2a$` or `$2b$`)
+- Fixed password policy contradiction (was checking both 6 and 10 chars)
+- Unified password minimum to **10 characters** across register endpoint
+- ✅ All 38 tests passing
+- **Security impact**:
+  - Protected against brute-force password attacks
+  - Automatic migration of weak password hashes
+  - Clear security policy enforcement
