@@ -165,10 +165,9 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
     setSending(true);
     setDraft("");
     try {
+      // Step 1.1: Remove senderId and senderRole - server derives from token
       const res = await api.post(`/api/conversations/${patientId}/messages`, {
         text,
-        senderId: patientId,
-        senderRole: "patient",
         recipientDoctorId: doctor?.id
       });
       if (!res.ok) throw new Error();

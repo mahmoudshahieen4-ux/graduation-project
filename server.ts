@@ -37,6 +37,7 @@ import { parseGeminiAnalysis } from "./src/security/gemini-analysis";
 import { registerPatientRecordRoutes } from "./routes/patientRecords";
 import { matchesSpecialty, SPECIALTY_KEYS } from "./src/shared/specialties";
 import { validateImageUpload, validateDocumentUpload, validateAudioUpload } from "./src/security/file-validation";
+import { sendMessageSchema } from "./src/shared/schemas"; // Step 1.1: Import validation schema
 
 dotenv.config({ quiet: true, override: false });
 
@@ -4149,8 +4150,10 @@ app.post(
   requireAuth as any,
   async (req, res) => {
     const { patientId } = req.params;
-    const { text, senderId, senderRole, recipientDoctorId } = req.body || {};
+    // Step 1.1: Server derives sender identity from token only - ignore client-sent senderId/senderRole
+    const { text, recipientDoctorId } = req.body || {};
     const authUser = (req as express.Request & { authUser?: any }).authUser;
+    
     if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
       return res
         .status(403)
@@ -4159,14 +4162,16 @@ app.post(
         });
     }
 
-    if (!text || !senderId || !senderRole) {
-      return res.status(400).json({ error: "بيانات الرسالة ناقصة." });
+    // Step 1.1: Validate with updated schema
+    const validation = sendMessageSchema.safeParse({ text, recipientDoctorId });
+    if (!validation.success) {
+      return res.status(400).json({ 
+        error: "بيانات الرسالة غير صالحة.",
+        details: validation.error.issues 
+      });
     }
-    if (authUser.id !== senderId || authUser.role !== senderRole) {
-      return res
-        .status(403)
-        .json({ error: "هوية المرسل غير متطابقة مع الجلسة." });
-    }
+
+    // Step 1.1: Use authUser for sender identity (no longer trust client input)
     if (
       (authUser.role !== UserRole.PATIENT &&
         authUser.role !== UserRole.DOCTOR) ||
@@ -4208,8 +4213,8 @@ app.post(
     }
     const message: StoredChatMessage = {
       id: newId("msg"),
-      senderId: authUser.id,
-      senderRole: authUser.role,
+      senderId: authUser.id, // Step 1.1: Derived from token, not client
+      senderRole: authUser.role, // Step 1.1: Derived from token, not client
       recipientDoctorId:
         typeof recipientDoctorId === "string" ? recipientDoctorId : undefined,
       text,

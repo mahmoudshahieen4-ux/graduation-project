@@ -303,11 +303,23 @@ test("doctor APIs enforce assigned-patient and call ownership authorization", as
   assert.equal(approvedPatients.status, 200);
   assert.deepEqual(approvedPatients.body.map((patient: any) => patient.id), ["pat-3"]);
   assert.equal((await request(baseUrl, "/api/scans?patientId=pat-1", pendingDoctorLogin.token)).status, 403);
-  assert.equal((await request(baseUrl, "/api/conversations/pat-3/messages", doctorTwoLogin.token, "POST", {
+  // Step 1.1: Server ignores client-sent senderId/senderRole, derives from token
+  // doctor-2 IS assigned to pat-3, so this succeeds (sent as doctor-2, not spoofed doc-1)
+  const spoofAttempt = await request(baseUrl, "/api/conversations/pat-3/messages", doctorTwoLogin.token, "POST", {
     text: "spoofed sender",
     senderId: "doc-1",
     senderRole: "doctor"
-  })).status, 403);
+  });
+  assert.equal(spoofAttempt.status, 201); // succeeds because doctor-2 can message pat-3
+  assert.equal(spoofAttempt.body.senderId, "doctor-2"); // server used token identity, not client senderId
+  
+  // Step 1.1: Real impersonation attempt - doctor-2 trying to message pat-1 (not assigned)
+  const realImpersonation = await request(baseUrl, "/api/conversations/pat-1/messages", doctorTwoLogin.token, "POST", {
+    text: "trying to access unassigned patient",
+    senderId: "doc-1", // even if they claim to be doc-1
+    senderRole: "doctor"
+  });
+  assert.equal(realImpersonation.status, 403); // blocked by hasPatientAccess check
   const patientMessageForDoctorTwo = await request(
     baseUrl,
     "/api/conversations/pat-3/messages",
@@ -325,7 +337,10 @@ test("doctor APIs enforce assigned-patient and call ownership authorization", as
   assert.equal(patientMessageForDoctorTwo.status, 201);
   assert.equal(patientMessageForPendingDoctor.status, 201);
   const doctorTwoMessages = await request(baseUrl, "/api/conversations/pat-3/messages", doctorTwoLogin.token);
-  assert.deepEqual(doctorTwoMessages.body.map((message: any) => message.id), [patientMessageForDoctorTwo.body.id]);
+  // Step 1.1: doctor-2 now sees both: the spoofed attempt (which succeeded as doctor-2) and the patient message
+  assert.equal(doctorTwoMessages.body.length, 2);
+  assert.ok(doctorTwoMessages.body.some((m: any) => m.id === spoofAttempt.body.id));
+  assert.ok(doctorTwoMessages.body.some((m: any) => m.id === patientMessageForDoctorTwo.body.id));
   const pendingDoctorMessages = await request(baseUrl, "/api/conversations/pat-3/messages", pendingDoctorLogin.token);
   assert.equal(pendingDoctorMessages.status, 200);
   assert.deepEqual(pendingDoctorMessages.body.map((message: any) => message.id), [patientMessageForPendingDoctor.body.id]);

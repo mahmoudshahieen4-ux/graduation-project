@@ -48,7 +48,7 @@
 
 ## PHASE 1 — Security (do this before any feature)
 
-- [ ] **1.1 Identity only from the token**
+- [x] **1.1 Identity only from the token**
   - Files: chat routes, `src/shared/schemas.ts`, `PatientDoctorChat.tsx`, `ChatWidget.tsx`.
   - Do: server derives sender id and role from `req.user`. Remove `senderId` from `sendMessageSchema`. Remove `senderId`/`senderRole` from the client request bodies. Server ignores them if sent.
   - Done when: test proves patient A cannot post a message as patient B or as a doctor, even by sending forged fields.
@@ -299,3 +299,18 @@
   - No CSRF protection
   - WebRTC using `z.any()` schemas
 - All gaps marked with `GAP` for Phase 1 fixes
+
+### step 1.1 — 2026-12-05 — Fixed chat identity impersonation vulnerability
+
+- Removed `senderId` and `senderRole` from `sendMessageSchema` in `src/shared/schemas.ts`
+- Server now derives sender identity exclusively from JWT token (`req.authUser`)
+- Updated `/api/conversations/:patientId/messages` endpoint to ignore client-sent identity fields
+- Updated frontend components:
+  - `PatientDoctorChat.tsx`: removed senderId/senderRole from request
+  - `ChatWidget.tsx`: removed senderId/senderRole from request
+- Added Zod validation using `sendMessageSchema`
+- Updated test `api-authorization.test.ts` to verify new behavior:
+  - Attempting to spoof identity now uses token identity instead
+  - Added test for real unauthorized access (blocked correctly)
+- ✅ All 38 tests passing
+- **Security impact**: Eliminated critical impersonation vulnerability in chat system

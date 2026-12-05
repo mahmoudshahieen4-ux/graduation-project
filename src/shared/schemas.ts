@@ -48,9 +48,10 @@ export const chatMessageSchema = z.object({
 });
 
 // Conversation schemas
+// Step 1.1: Removed senderId - server derives identity from token only
 export const sendMessageSchema = z.object({
-  senderId: z.string(),
   text: z.string().min(1, "الرسالة لا يمكن أن تكون فارغة").max(5000),
+  recipientDoctorId: z.string().optional(), // For patient messages
 });
 
 // Doctor verification schemas

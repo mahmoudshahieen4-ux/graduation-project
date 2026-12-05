@@ -369,6 +369,7 @@ export default function ChatWidget({
 
     const text = win.draft.trim();
     const optimisticId = `temp-${Date.now()}`;
+    // Step 1.1: Keep optimistic message for UI - server will return real values
     const optimisticMsg: ChatMessage = {
       id: optimisticId,
       senderId: doctorId,
@@ -384,10 +385,10 @@ export default function ChatWidget({
     ));
 
     try {
+      // Step 1.1: Remove senderId and senderRole - server derives from token
       const res = await api.post(`/api/conversations/${patientId}/messages`, {
-        text,
-        senderId: doctorId,
-        senderRole: "doctor"
+        text
+        // recipientDoctorId not needed - doctor sending to patient in their conversation
       });
       if (!res.ok) throw new Error("تعذر إرسال الرسالة.");
       const saved: ChatMessage = await res.json();
