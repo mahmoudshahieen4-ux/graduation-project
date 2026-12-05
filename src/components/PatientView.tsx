@@ -581,20 +581,21 @@ function ProfileTab({
 }: any) {
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200/80 rounded-3xl p-8 card-shadow-lg hover:shadow-xl transition-all duration-300">
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-8 card-shadow-lg hover:shadow-xl transition-all duration-500 animate-slide-in hover-lift">
         <div className="flex flex-col sm:flex-row items-center gap-6">
           <div className="relative shrink-0 group">
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-teal-500 rounded-3xl blur-xl opacity-30 group-hover:opacity-50 transition-opacity"></div>
-            <div className="relative w-28 h-28 rounded-3xl overflow-hidden border-4 border-white bg-slate-100 flex items-center justify-center shadow-2xl">
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-teal-500 rounded-3xl blur-xl opacity-30 group-hover:opacity-50 transition-opacity animate-pulse-ring"></div>
+            <div className="relative w-28 h-28 rounded-3xl overflow-hidden border-4 border-white bg-slate-100 flex items-center justify-center shadow-2xl group-hover:scale-105 transition-all duration-500">
               {avatarUrl ? (
                 <img src={avatarUrl} className="w-full h-full object-cover" alt="صورة المريض" />
               ) : (
-                <Camera className="w-10 h-10 text-slate-300" />
+                <Camera className="w-10 h-10 text-slate-300 group-hover:text-blue-400 transition-colors" />
               )}
             </div>
             <button
               onClick={() => avatarInputRef.current?.click()}
-              className="absolute -bottom-2 -left-2 w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-teal-500 text-white flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-300 cursor-pointer"
+              className="absolute -bottom-2 -left-2 w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-teal-500 text-white flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-500 cursor-pointer btn-magnetic animate-gradient-shift"
+              style={{backgroundSize: '200% 200%'}}
               aria-label="تغيير الصورة الشخصية"
             >
               <Pencil className="w-4 h-4" />
@@ -603,47 +604,48 @@ function ProfileTab({
           </div>
 
           <div className="flex-1 text-center sm:text-right w-full">
-            <h2 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-600">{editablePatient.name}</h2>
+            <h2 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-600 animate-gradient-shift text-shine" style={{backgroundSize: '200% 100%'}}>{editablePatient.name}</h2>
             <p className="text-sm text-slate-500 mt-1 font-semibold">
               {editablePatient.age || "—"} عاماً • {editablePatient.gender || "غير محدد"}
             </p>
             {!avatarUrl && (
-              <p className="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded-2xl px-4 py-2.5 mt-4 inline-block font-semibold shadow-sm">
+              <p className="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded-2xl px-4 py-2.5 mt-4 inline-block font-semibold shadow-sm animate-bounce-in">
                 أضف صورتك الشخصية لإكمال ملفك الطبي 👆
               </p>
             )}
           </div>
 
           <div className="flex sm:flex-col gap-3 shrink-0">
-            <div className="glass-blue px-5 py-3 rounded-2xl text-center card-shadow-md hover:scale-105 transition-transform cursor-default">
+            <div className="glass-blue px-5 py-3 rounded-2xl text-center card-shadow-md hover:scale-105 transition-transform duration-500 cursor-default animate-slide-in stagger-item">
               <span className="text-[11px] text-slate-500 block font-bold mb-1">فحوصات</span>
-              <span className="font-mono font-black text-xl text-blue-600">{scansCount}</span>
+              <span className="font-mono font-black text-xl text-blue-600 animate-count-up">{scansCount}</span>
             </div>
-            <div className="glass-teal px-5 py-3 rounded-2xl text-center card-shadow-md hover:scale-105 transition-transform cursor-default">
+            <div className="glass-teal px-5 py-3 rounded-2xl text-center card-shadow-md hover:scale-105 transition-transform duration-500 cursor-default animate-slide-in stagger-item">
               <span className="text-[11px] text-slate-500 block font-bold mb-1">ملفات</span>
-              <span className="font-mono font-black text-xl text-teal-600">{filesCount}</span>
+              <span className="font-mono font-black text-xl text-teal-600 animate-count-up">{filesCount}</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200/80 rounded-3xl p-8 card-shadow-lg hover:shadow-xl transition-all duration-300">
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-8 card-shadow-lg hover:shadow-xl transition-all duration-500 animate-slide-in hover-lift" style={{animationDelay: '0.1s'}}>
         <div className="flex items-center justify-between mb-6">
           <h3 className="font-black text-slate-800 text-lg flex items-center gap-2">
-            <UserIcon className="w-5 h-5 text-blue-500" />
+            <UserIcon className="w-5 h-5 text-blue-500 icon-float" />
             البيانات الشخصية
           </h3>
           {isEditing ? (
             <button
               onClick={onSave}
-              className="inline-flex items-center gap-2 text-sm font-black text-white bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 px-5 py-2.5 rounded-2xl shadow-md hover:shadow-lg transition-all duration-300 btn-hover-lift"
+              className="inline-flex items-center gap-2 text-sm font-black text-white bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 px-5 py-2.5 rounded-2xl shadow-md hover:shadow-lg transition-all duration-500 btn-hover-lift btn-magnetic animate-gradient-shift"
+              style={{backgroundSize: '200% 200%'}}
             >
               <Check className="w-4 h-4" /> حفظ التعديلات
             </button>
           ) : (
             <button
               onClick={() => setIsEditing(true)}
-              className="inline-flex items-center gap-2 text-sm font-black text-slate-700 bg-slate-100 hover:bg-slate-200 px-5 py-2.5 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
+              className="inline-flex items-center gap-2 text-sm font-black text-slate-700 bg-slate-100 hover:bg-slate-200 px-5 py-2.5 rounded-2xl shadow-sm hover:shadow-md transition-all duration-500 btn-magnetic"
             >
               <Pencil className="w-4 h-4" /> تعديل البيانات
             </button>
@@ -691,34 +693,40 @@ function Field({ label, defaultValue, inputRef, disabled, type = "text" }: any) 
 
 function HistoryTab({ files, onOpen, onRemove, isPdf }: any) {
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
+    <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs animate-slide-in hover:shadow-md transition-all duration-500">
       <h3 className="font-extrabold text-slate-800 text-sm mb-4 flex items-center gap-1.5">
-        <HistoryIcon className="w-4 h-4 text-slate-400" />
+        <HistoryIcon className="w-4 h-4 text-slate-400 icon-float" />
         السجل الطبي الكامل ({files.length})
       </h3>
 
       {files.length === 0 ? (
-        <p className="text-xs text-slate-400 text-center py-10">لا توجد فحوصات أو ملفات مسجلة بعد.</p>
+        <div className="text-center py-16">
+          <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center">
+            <FileIcon className="w-10 h-10 text-slate-300" />
+          </div>
+          <p className="text-sm text-slate-600 font-semibold mb-2">لا توجد فحوصات مسجلة بعد</p>
+          <p className="text-xs text-slate-400">ابدأ بإضافة أول فحص طبي من التبويب أعلاه</p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {files.map((scan: MedicalScan) => (
-            <div key={scan.id} className="border border-slate-200 rounded-2xl overflow-hidden group">
+          {files.map((scan: MedicalScan, index: number) => (
+            <div key={scan.id} className="border border-slate-200 rounded-2xl overflow-hidden group hover:shadow-lg transition-all duration-500 hover:-translate-y-1 stagger-item card-3d" style={{animationDelay: `${index * 0.05}s`}}>
               <button onClick={() => onOpen(scan)} className="w-full text-right block">
                 <div className="h-32 bg-slate-100 relative overflow-hidden">
                   {isPdf(scan.imageUrl) ? (
-                    <div className="w-full h-full flex items-center justify-center bg-slate-50">
-                      <FileIcon className="w-8 h-8 text-slate-400" />
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 group-hover:from-blue-50 group-hover:to-teal-50 transition-all duration-500">
+                      <FileIcon className="w-8 h-8 text-slate-400 group-hover:text-blue-500 transition-colors" />
                     </div>
                   ) : (
-                    <img src={scan.imageUrl} className="w-full h-full object-cover" alt="" referrerPolicy="no-referrer" />
+                    <img src={scan.imageUrl} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" alt="" referrerPolicy="no-referrer" />
                   )}
-                  <span className="absolute top-2 right-2 bg-white/95 px-2 py-0.5 rounded-lg text-[9px] font-extrabold text-[#0F8F8F] flex items-center gap-1">
+                  <span className="absolute top-2 right-2 bg-white/95 backdrop-blur-sm px-2 py-0.5 rounded-lg text-[9px] font-extrabold text-[#0F8F8F] flex items-center gap-1 shadow-md">
                     {isPdf(scan.imageUrl) ? <FileIcon className="w-3 h-3" /> : <ImageIcon className="w-3 h-3" />}
                     {scan.scanType}
                   </span>
                 </div>
-                <div className="p-3">
-                  <p className="text-xs font-extrabold text-slate-800 truncate">
+                <div className="p-3 bg-white group-hover:bg-slate-50 transition-colors duration-500">
+                  <p className="text-xs font-extrabold text-slate-800 truncate group-hover:text-blue-600 transition-colors">
                     {scan.result?.diagnosis || "ملف غير محلل"}
                   </p>
                   <p className="text-[10px] text-slate-400 mt-1">
@@ -729,13 +737,13 @@ function HistoryTab({ files, onOpen, onRemove, isPdf }: any) {
               <div className="flex border-t border-slate-100">
                 <button
                   onClick={() => onOpen(scan)}
-                  className="flex-1 py-2 text-[10px] font-bold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1"
+                  className="flex-1 py-2 text-[10px] font-bold text-slate-600 hover:bg-blue-50 hover:text-blue-600 flex items-center justify-center gap-1 transition-all duration-300"
                 >
                   <Download className="w-3 h-3" /> عرض / تنزيل
                 </button>
                 <button
                   onClick={() => onRemove(scan.id)}
-                  className="flex-1 py-2 text-[10px] font-bold text-rose-600 hover:bg-rose-50 flex items-center justify-center gap-1 border-r border-slate-100"
+                  className="flex-1 py-2 text-[10px] font-bold text-rose-600 hover:bg-rose-50 flex items-center justify-center gap-1 border-r border-slate-100 transition-all duration-300"
                 >
                   <Trash2 className="w-3 h-3" /> حذف
                 </button>
