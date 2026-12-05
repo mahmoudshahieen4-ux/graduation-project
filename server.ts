@@ -2954,15 +2954,28 @@ app.post("/api/calls", requireAuth as any, async (req, res) => {
   if (!patientId || !doctorId || !audioData) {
     return res.status(400).json({ error: "بيانات المكالمة غير مكتملة." });
   }
+  
+  // Step 1.2: Verify participants before creating call
   const patient = await findPatientById(patientId);
   if (!patient) return res.status(404).json({ error: "المريض غير موجود." });
+  
+  const doctor = await findUserById(doctorId);
+  if (!doctor || doctor.role !== UserRole.DOCTOR) {
+    return res.status(404).json({ error: "الطبيب غير موجود." });
+  }
+  
+  // Step 1.2: Verify access - both participants must have relationship
+  const patientCanAccess = await canAccessPatient(authUser, patient);
+  const doctorAssigned = (patient.assignedDoctorIds || []).includes(doctorId);
+  
   const canCreateCall =
-    authUser.role === UserRole.PATIENT
-      ? canAccessPatient(authUser, patient) &&
-        (patient.assignedDoctorIds || []).includes(doctorId)
-      : authUser.role === UserRole.DOCTOR &&
-        doctorId === authUser.id &&
-        canAccessPatient(authUser, patient);
+    (authUser.role === UserRole.PATIENT && 
+     authUser.id === patientId &&
+     doctorAssigned) ||
+    (authUser.role === UserRole.DOCTOR &&
+     authUser.id === doctorId &&
+     patientCanAccess);
+     
   if (!canCreateCall) {
     return res
       .status(403)

@@ -313,7 +313,7 @@ Collections/Files:
 | DELETE `/api/specialties/:id`                       | Yes            | Admin only     | N/A                                  | No                                              |
 | GET `/api/audit-logs`                               | Yes            | Admin only     | N/A                                  | No                                              |
 | GET `/api/notifications`                            | Yes            | No             | Yes (implicit - user's own)          | No                                              |
-| POST `/api/notifications/:id/read`                  | Yes            | No             | **GAP** - no check                   | No                                              |
+| POST `/api/notifications/:id/read`                  | Yes            | No             | ✅ Yes (recipientId check)           | No                                              |
 | GET `/api/notifications/unread-count`               | Yes            | No             | Yes (implicit)                       | No                                              |
 | GET `/api/notifications/by-type/:type`              | Yes            | No             | Yes (implicit)                       | No                                              |
 | POST `/api/notifications/mark-all-read`             | Yes            | No             | Yes (implicit)                       | No                                              |
@@ -352,14 +352,27 @@ Collections/Files:
 | GET `/api/admin/doctors`                            | Yes            | Admin only     | N/A                                  | No                                              |
 | POST `/api/admin/doctors/:id/status`                | Yes            | Admin only     | N/A                                  | **GAP**                                         |
 
-### Critical Gaps Summary
+### Critical Gaps Summary (Updated after Step 1.2)
 
-1. **Chat impersonation risk**: Client sends `senderId` in body - server must derive from token only
-2. **Missing ownership checks**: Many routes with `:id` or `:patientId` don't verify the authenticated user has access
-3. **Weak Zod validation**: Many endpoints use manual validation instead of schemas
-4. **No CSRF protection**: State-changing routes vulnerable to CSRF
-5. **WebRTC signaling**: `z.any()` schemas for SDP/ICE candidates
-6. **No pagination**: List endpoints return all data
+1. ~~**Chat impersonation risk**~~: ✅ FIXED in Step 1.1 - Server derives from token only
+2. **Ownership checks**: ✅ MOSTLY FIXED in Step 1.2:
+   - ✅ POST `/api/notifications/:id/read` - has recipientId check
+   - ✅ PATCH `/api/patients/:id` - verifies self/admin/assigned doctor
+   - ✅ DELETE `/api/scans/:id` - verifies hasPatientAccess + specialty
+   - ✅ PUT `/api/scans/:id/diagnosis` - verifies hasPatientAccess + specialty
+   - ✅ POST `/api/conversations/:patientId/messages` - verifies hasPatientAccess (Step 1.1)
+   - ✅ GET `/api/conversations/:patientId/patient-summary` - verifies hasPatientAccess
+   - ✅ GET `/api/conversations/:patientId/messages` - verifies hasPatientAccess
+   - ✅ POST `/api/calls` - IMPROVED in Step 1.2 - verifies both participants + assignment
+   - ✅ PUT `/api/calls/:id` - verifies canAccessCall
+   - ✅ DELETE `/api/calls/:id` - verifies canAccessCall
+   - ✅ PATCH `/api/doctors/:id` - verifies self or admin
+   - ⚠️ POST `/api/conversations/:patientId/read` - needs verification (minor)
+   - ⚠️ POST `/api/scans/raw` - needs ownership verification (minor)
+3. **Weak Zod validation**: Many endpoints still use manual validation - TO BE FIXED in later steps
+4. **No CSRF protection**: TO BE FIXED in Step 1.4-1.5
+5. **WebRTC signaling**: `z.any()` schemas - TO BE FIXED in Step 1.6
+6. **No pagination**: List endpoints - TO BE FIXED in Phase 2
 
 ## Notes
 

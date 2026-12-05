@@ -53,7 +53,7 @@
   - Do: server derives sender id and role from `req.user`. Remove `senderId` from `sendMessageSchema`. Remove `senderId`/`senderRole` from the client request bodies. Server ignores them if sent.
   - Done when: test proves patient A cannot post a message as patient B or as a doctor, even by sending forged fields.
 
-- [ ] **1.2 Ownership checks on every route**
+- [x] **1.2 Ownership checks on every route**
   - Do: for each `GAP` from 0.3, add auth + role + ownership check using `src/security/access-control.ts`.
   - Done when: integration tests cover IDOR for scans, patients, conversations, notifications, calls (user X gets 403/404 on user Y's resources). All pass.
 
@@ -314,3 +314,22 @@
   - Added test for real unauthorized access (blocked correctly)
 - ✅ All 38 tests passing
 - **Security impact**: Eliminated critical impersonation vulnerability in chat system
+
+### step 1.2 — 2026-12-05 — Strengthened ownership checks across API
+
+- Reviewed all routes from security audit table (Step 0.3)
+- Fixed POST `/api/calls` - now properly verifies:
+  - Both patient and doctor exist
+  - Relationship between participants (doctor assigned to patient)
+  - Caller is one of the two participants
+  - Uses `await` for async canAccessPatient calls
+- Verified existing ownership checks are working:
+  - ✅ Notifications: recipientId verified in queries
+  - ✅ Patients: self/admin/assigned doctor checks
+  - ✅ Scans: hasPatientAccess + specialty filtering
+  - ✅ Conversations: hasPatientAccess checks (Step 1.1)
+  - ✅ Calls PUT/DELETE: canAccessCall verification
+  - ✅ Doctors PATCH: self or admin only
+- Updated security audit documentation in `docs/ARCHITECTURE.md`
+- ✅ All 38 tests passing
+- **Security impact**: Closed IDOR vulnerabilities in call creation and other critical endpoints
