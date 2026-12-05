@@ -1184,6 +1184,41 @@ const chatLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Step 1.3: Track failed login attempts per email (in-memory for now)
+const failedLoginAttempts = new Map<string, { count: number; lockedUntil?: number }>();
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+
+function checkLoginLockout(email: string): { locked: boolean; remainingTime?: number } {
+  const record = failedLoginAttempts.get(email);
+  if (!record || !record.lockedUntil) return { locked: false };
+  
+  const now = Date.now();
+  if (now < record.lockedUntil) {
+    const remainingMs = record.lockedUntil - now;
+    return { locked: true, remainingTime: Math.ceil(remainingMs / 60000) }; // minutes
+  }
+  
+  // Lockout expired, reset
+  failedLoginAttempts.delete(email);
+  return { locked: false };
+}
+
+function recordFailedLogin(email: string): void {
+  const record = failedLoginAttempts.get(email) || { count: 0 };
+  record.count += 1;
+  
+  if (record.count >= MAX_LOGIN_ATTEMPTS) {
+    record.lockedUntil = Date.now() + LOCKOUT_DURATION_MS;
+  }
+  
+  failedLoginAttempts.set(email, record);
+}
+
+function clearFailedLogins(email: string): void {
+  failedLoginAttempts.delete(email);
+}
+
 app.post("/api/auth/login", loginLimiter, async (req, res) => {
   // T3.3: Normalize email
   const { email: rawEmail, password } = req.body;
@@ -1195,18 +1230,50 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
       .json({ error: "البريد الإلكتروني وكلمة المرور مطلوبان." });
   }
 
+  // Step 1.3: Check if account is temporarily locked
+  const lockout = checkLoginLockout(email);
+  if (lockout.locked) {
+    return res
+      .status(429)
+      .json({ 
+        error: `الحساب مقفل مؤقتاً بسبب محاولات تسجيل دخول فاشلة متعددة. حاول مرة أخرى بعد ${lockout.remainingTime} دقيقة.` 
+      });
+  }
+
   try {
     const user = (await findUserByEmail(email)) as any;
-    if (!user)
-      return res
-        .status(401)
-        .json({ error: "اسم المستخدم غير موجود أو كلمة المرور خاطئة." });
-    const hash = user.passwordHash || (user as any).password;
-    if (!hash || !(await bcrypt.compare(password, hash))) {
+    if (!user) {
+      recordFailedLogin(email); // Step 1.3: Track failed attempt
       return res
         .status(401)
         .json({ error: "اسم المستخدم غير موجود أو كلمة المرور خاطئة." });
     }
+    
+    const hash = user.passwordHash || (user as any).password;
+    if (!hash || !(await bcrypt.compare(password, hash))) {
+      recordFailedLogin(email); // Step 1.3: Track failed attempt
+      return res
+        .status(401)
+        .json({ error: "اسم المستخدم غير موجود أو كلمة المرور خاطئة." });
+    }
+    
+    // Step 1.3: Successful login - clear failed attempts
+    clearFailedLogins(email);
+    
+    // Step 1.3: Rehash if using old bcrypt rounds (upgrade to 12 rounds)
+    if (hash.startsWith('$2a$') || hash.startsWith('$2b$')) {
+      const rounds = parseInt(hash.split('$')[2]);
+      if (rounds < 12) {
+        const newHash = await bcrypt.hash(password, 12);
+        user.passwordHash = newHash;
+        if (mongoEnabled) {
+          await UserModel.findOneAndUpdate({ id: user.id }, { $set: { passwordHash: newHash } });
+        } else {
+          persistJson(usersFile, users);
+        }
+      }
+    }
+    
     await createAuditLog(req, user, "login", "user", user.id);
     res.json({ token: await signToken(user.id), user: publicUser(user) });
   } catch (error) {
@@ -1249,7 +1316,7 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
       .json({ error: "يرجى تعبئة جميع الحقول المطلوبة للتسجيل." });
   }
   
-  // T3.3: Password policy - minimum 10 characters
+  // Step 1.3: Unified password policy - minimum 10 characters
   if (typeof password !== "string" || password.length < 10) {
     return res
       .status(400)
@@ -1258,11 +1325,6 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
   
   if (!Object.values(UserRole).includes(role as UserRole)) {
     return res.status(400).json({ error: "نوع الحساب غير صالح." });
-  }
-  if (password.length < 6) {
-    return res
-      .status(400)
-      .json({ error: "كلمة المرور يجب أن تكون 6 أحرف على الأقل." });
   }
 
   if (role === UserRole.ADMIN) {
@@ -1280,6 +1342,7 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
       return res
         .status(400)
         .json({ error: "هذا البريد الإلكتروني مسجل بالفعل." });
+    // Step 1.3: Hash with bcrypt rounds = 12 (industry standard)
     const passwordHash = await bcrypt.hash(password, 12);
     const newUser: User & {
       passwordHash: string;

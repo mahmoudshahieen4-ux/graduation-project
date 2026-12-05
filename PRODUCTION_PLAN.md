@@ -57,7 +57,7 @@
   - Do: for each `GAP` from 0.3, add auth + role + ownership check using `src/security/access-control.ts`.
   - Done when: integration tests cover IDOR for scans, patients, conversations, notifications, calls (user X gets 403/404 on user Y's resources). All pass.
 
-- [ ] **1.3 Password hashing and policy**
+- [x] **1.3 Password hashing and policy**
   - **DECISION**: Argon2id (preferred) or PBKDF2? Ask the owner, then implement.
   - Do: hash on register, verify on login, rehash old hashes on next successful login. Rate-limit failed logins and add temporary lockout.
   - Done when: no plaintext/weak hashes remain; tests for login success, failure, lockout.
