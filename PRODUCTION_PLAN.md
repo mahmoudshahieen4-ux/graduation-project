@@ -1,0 +1,275 @@
+# PRODUCTION_PLAN.md — Medical Diagnosis System (React + Express + Socket.IO)
+
+> Instructions for the AI coding agent. Read this whole section before doing anything.
+
+## 0. Working rules (mandatory)
+
+1. Work on **ONE step at a time**, in the order written. Never start a step before the previous one is marked `[x]`.
+2. Each step has **Files**, **Do**, and **Done when**. A step is done only when every "Done when" item is verified.
+3. After each step: run `npx tsc --noEmit`, the linter, and the tests. If anything fails, fix it before moving on.
+4. Make **one commit per step**. Message format: `step X.Y: <short title>`.
+5. After each step, update the checkbox in this file and add a 2–3 line note under `## Progress log` at the bottom.
+6. Do **not** refactor unrelated code. Do **not** add dependencies that are not listed without writing the reason in the progress log.
+7. If a step needs a decision from the owner (marked **DECISION**), **stop and ask**. Do not guess.
+8. Never put real patient data, real secrets, or real API keys in code, seeds, tests, or commits.
+9. All user-facing text stays in **Arabic (RTL)**. Keep existing UI style and Tailwind classes unless the step says otherwise.
+10. The server code was not part of the first analysis. In Step 0.1 you must locate it and record where it is.
+
+## Known problems found in the frontend (fix them in the steps below)
+
+- Chat uses polling every 10s (`PatientDoctorChat`, `ChatWidget`) although Socket.IO exists.
+- Client sends `senderId` / `senderRole` in the chat body (`sendMessageSchema` requires `senderId`) → impersonation risk if the server trusts it.
+- No text-to-speech anywhere (only speech-to-text exists).
+- Notification types are only `upload | approval | verification | general`; nothing for diagnosis edits.
+- Doctor edits diagnosis via `PUT /api/scans/:id/diagnosis`; patient UI mainly shows `approved` status.
+- Images/documents are base64 strings inside JSON (`imageUrl`, `dataUrl`); `/api/scans`, `/api/patients` return everything with no pagination.
+- JWT stored in `localStorage` (`med_token`) and `localStorage.clear()` is used in several places.
+- `callSdpSchema` / `callCandidateSchema` use `z.any()`.
+- TURN credentials come from `VITE_TURN_*` (leaks into the bundle).
+- `/api/auth/demo` must be impossible in production (server-side), not only hidden in UI.
+
+---
+
+## PHASE 0 — Recon
+
+- [ ] **0.1 Locate the backend**
+  - Do: find the server entry (e.g. `server.ts`), routes, DB/storage layer, socket handlers. Write a short map into `docs/ARCHITECTURE.md` (file → responsibility).
+  - Done when: `docs/ARCHITECTURE.md` lists every route in the form `METHOD /path → handler file → middleware used`.
+
+- [ ] **0.2 Baseline health**
+  - Do: run install, `tsc --noEmit`, lint, existing tests, and the app locally. Record results.
+  - Done when: baseline results are in the progress log (do not fix unrelated failures yet).
+
+- [ ] **0.3 Route security audit table**
+  - Do: in `docs/ARCHITECTURE.md` add a table: route | auth required? | role check | ownership check (`canAccessPatient`/`canAccessCall`) | validated by zod?
+  - Done when: every route has all four columns filled. Mark gaps with `GAP`.
+
+---
+
+## PHASE 1 — Security (do this before any feature)
+
+- [ ] **1.1 Identity only from the token**
+  - Files: chat routes, `src/shared/schemas.ts`, `PatientDoctorChat.tsx`, `ChatWidget.tsx`.
+  - Do: server derives sender id and role from `req.user`. Remove `senderId` from `sendMessageSchema`. Remove `senderId`/`senderRole` from the client request bodies. Server ignores them if sent.
+  - Done when: test proves patient A cannot post a message as patient B or as a doctor, even by sending forged fields.
+
+- [ ] **1.2 Ownership checks on every route**
+  - Do: for each `GAP` from 0.3, add auth + role + ownership check using `src/security/access-control.ts`.
+  - Done when: integration tests cover IDOR for scans, patients, conversations, notifications, calls (user X gets 403/404 on user Y's resources). All pass.
+
+- [ ] **1.3 Password hashing and policy**
+  - **DECISION**: Argon2id (preferred) or PBKDF2? Ask the owner, then implement.
+  - Do: hash on register, verify on login, rehash old hashes on next successful login. Rate-limit failed logins and add temporary lockout.
+  - Done when: no plaintext/weak hashes remain; tests for login success, failure, lockout.
+
+- [ ] **1.4 Token storage → httpOnly cookies**
+  - Files: `src/lib/api.ts`, `src/lib/socket.ts`, `src/App.tsx`, `src/components/Auth.tsx`, server auth routes.
+  - Do: short-lived access token + rotating refresh token in `httpOnly; Secure; SameSite=Lax` cookies. Remove `med_token` from `localStorage`. Use `credentials: "include"` in `apiClient`. Socket.IO reads the cookie in the handshake. Keep only non-sensitive UI info client-side. Replace `localStorage.clear()` with removing specific keys.
+  - Add CSRF protection for state-changing routes (SameSite + CSRF token or Origin check).
+  - Done when: no token is readable from `document.cookie` or `localStorage`; refresh works; logout invalidates the refresh token; tests pass.
+
+- [ ] **1.5 HTTP hardening**
+  - Do: add `helmet` with a strict CSP, CORS allow-list from env, `express-rate-limit` (login, register, `/api/diagnose`, `/api/chat`, chat messages, uploads), body size limits per route.
+  - Done when: security headers present (verify with a test), rate-limit tests pass.
+
+- [ ] **1.6 Socket.IO hardening**
+  - Files: server socket handlers, `src/shared/schemas.ts`.
+  - Do: authenticate in handshake, join only own room (`user:<id>`), verify that call targets are allowed with `canAccessCall`, replace every `z.any()` with real schemas (SDP object with `type` + `sdp` string, ICE candidate fields with length limits), per-socket event rate limit.
+  - Done when: tests show a user cannot join another user's room or send call signals to a non-related user.
+
+- [ ] **1.7 Demo mode off in production**
+  - Do: make the server refuse `/api/auth/demo` when `NODE_ENV=production` using `resolveDemoEnabled`.
+  - Done when: test confirms 404/403 in production mode.
+
+- [ ] **1.8 TURN credentials from the server**
+  - Do: new endpoint `GET /api/calls/ice-servers` (authenticated) returning short-lived TURN credentials. Remove `VITE_TURN_USERNAME` / `VITE_TURN_CREDENTIAL` from the frontend (`useLiveCall.ts`).
+  - Done when: no TURN secret exists in the built bundle (grep `dist/`).
+
+- [ ] **1.9 Audit logging**
+  - Do: log (who, what, which record, when, IP) for reads/edits of scans, diagnoses, messages, verification decisions. Extend the existing `/api/audit-logs`.
+  - Done when: editing a diagnosis creates an audit entry; admin can list them with pagination.
+
+- [ ] **1.10 Privacy and consent**
+  - Do: consent checkbox + stored consent record before the first image is sent to Gemini; privacy-policy page; "delete my account and data" endpoint and button.
+  - Done when: `/api/diagnose` rejects users without recorded consent.
+
+- [ ] **1.11 Dependency and secret hygiene**
+  - Do: `.env.example` (no real values), `.gitignore` check, `pnpm audit` (or npm) in CI, remove default secrets.
+  - Done when: app refuses to start in production with a weak `JWT_SECRET` (existing `resolveJwtSecret`).
+
+---
+
+## PHASE 2 — Data and storage
+
+- [ ] **2.1 Choose and set up the database**
+  - **DECISION**: PostgreSQL + Prisma (or Drizzle). Ask the owner if the current storage is not already a real DB.
+  - Do: define models: User, DoctorProfile, Verification, Scan, DiagnosisReview, Conversation, Message, Notification, Call, AuditLog, Consent. Add indexes on `patientId`, `doctorId`, `createdAt`, `recipientId + read`.
+  - Done when: migration runs on an empty DB; types match `src/types.ts`.
+
+- [ ] **2.2 Migrate data access layer**
+  - Do: replace the old storage with the repository layer, route by route (users → scans → reviews → conversations → notifications). One commit per route group.
+  - Done when: all existing tests pass against the DB.
+
+- [ ] **2.3 Move files out of the database**
+  - Do: store scan images, PDFs, and verification documents in object storage (S3 / R2 / MinIO). Upload via presigned URL or multipart. Keep only `storageKey`, `mimeType`, `size` in the DB. Serve through short-lived signed URLs after an ownership check. Keep `validateImageUpload` magic-byte checks server-side.
+  - Update the frontend so `imageUrl` is a signed URL (not base64). Keep a local-disk storage adapter for dev.
+  - Done when: DB rows contain no base64; old rows are migrated by a one-time script.
+
+- [ ] **2.4 Pagination and filters**
+  - Do: cursor pagination on `GET /api/scans`, `/api/patients`, `/api/conversations`, `/api/notifications`, admin lists. Filters: severity, specialty, status, search term, date range. Update `DoctorDashboard.tsx` and `AdminPanel.tsx` to use "load more"/pages instead of loading everything.
+  - Done when: with 10k scans the dashboard loads the first page in under 1s locally.
+
+- [ ] **2.5 Backups and migrations policy**
+  - Do: document backup/restore commands in `docs/OPERATIONS.md`.
+  - Done when: a restore was tested on a scratch DB.
+
+---
+
+## PHASE 3 — Features requested by the owner
+
+### Feature A — Patient can listen to the doctor's message
+
+- [ ] **3A.1 Basic TTS hook**
+  - Files: new `src/hooks/useSpeech.ts`.
+  - Do: wrap `window.speechSynthesis`: `speak(text, lang)`, `pause`, `resume`, `stop`, `speaking` state, voice selection preferring `ar-EG` then `ar-SA` then any `ar-*`. Cancel on unmount. Handle "no Arabic voice available".
+  - Done when: unit test with a mocked `speechSynthesis` passes.
+
+- [ ] **3A.2 Listen button in the patient chat**
+  - Files: `src/components/PatientDoctorChat.tsx`.
+  - Do: for messages where `senderRole === "doctor"` add a button (Volume icon from lucide-react) with `aria-label="استماع للرسالة"`. While playing show pause/stop and highlight the message. Only one message plays at a time.
+  - Done when: clicking plays, pausing works, switching message stops the previous one.
+
+- [ ] **3A.3 Playback options**
+  - Do: speed control (0.75x / 1x / 1.25x) saved in `localStorage` (non-sensitive key `tts_rate`), optional "auto-read new doctor messages" toggle (off by default). Show a friendly Arabic message if the browser has no Arabic voice.
+  - Done when: settings persist across reloads.
+
+- [ ] **3A.4 (Optional) Server-side TTS**
+  - **DECISION**: use a cloud TTS provider for better Arabic quality? If yes: `POST /api/messages/:id/tts` (authorized: only the patient in that conversation), cache audio by text hash in object storage, return signed URL, rate-limit. Frontend falls back to browser TTS on error.
+  - Done when: second request for the same message hits the cache.
+
+### Feature B — Doctor edits the preliminary diagnosis, patient is notified
+
+- [ ] **3B.1 Review model on the server**
+  - Do: `PUT /api/scans/:id/diagnosis` creates a **new** `DiagnosisReview` row (never overwrites old ones) with reviewer, changed fields, `status`, `doctorNotes`, `additionalTests`, timestamp. Keep the original AI result as the immutable baseline. Validate with `diagnosisReviewSchema` (extend it for the editable fields).
+  - Done when: after two edits, `diagnosisReviews` has 2 entries in correct order and the AI baseline is unchanged.
+
+- [ ] **3B.2 New notification types**
+  - Files: `src/hooks/useNotifications.ts`, server notification service.
+  - Do: add types `scan_reviewed`, `scan_edited`, `scan_additional_info_required`. Server creates a notification for the patient inside the same DB transaction as the review, with `dedupeKey = scanId:reviewId`, then emits `notification:new` to room `user:<patientId>`.
+  - Done when: test: doctor edit → exactly one notification for that patient and none for others; replay does not duplicate.
+
+- [ ] **3B.3 Fix notification hook issues**
+  - Files: `src/hooks/useNotifications.ts`.
+  - Do: `setupSocketListener` is used before it is declared and has an empty dependency array → fix ordering and dependencies. De-duplicate with `id` as well as `dedupeKey`. Remove the double `setNotifications` in `markAsRead`. Handle socket reconnect by calling `refreshNotifications`. Avoid state updates inside other state updaters.
+  - Done when: no duplicate listeners (verify with a test), unread count always equals the number of unread items.
+
+- [ ] **3B.4 Patient notification UI**
+  - Files: `src/components/PatientNotificationBell.tsx`.
+  - Do: icon + Arabic text per new type (e.g. "قام د. {name} بتعديل تشخيصك الأولي"), clicking opens the related scan in `PatientView` and marks it read.
+  - Done when: clicking navigates to the right scan.
+
+- [ ] **3B.5 Patient scan view shows edits**
+  - Files: `src/components/PatientView.tsx` (scan details section that uses `latestReview`).
+  - Do: show a badge "تم تعديل التشخيص بواسطة الطبيب" with date. Add a "History" panel: AI preliminary result vs each doctor review (use `diagnosisReviews`). Show `doctorNotes` and `additionalTests`. Show clear states for `approved`, `rejected`, `additional_information_required`. Keep the existing disclaimer that AI results are preliminary.
+  - Done when: a patient sees both the original AI result and the doctor's version side by side.
+
+- [ ] **3B.6 Doctor-side clarity**
+  - Files: `src/components/DoctorDashboard.tsx` (edit modal around `handleSaveDiagnosis`).
+  - Do: after saving, show "تم إشعار المريض". Show the doctor which fields changed vs. the AI baseline. Add optimistic-concurrency (send `updatedAt`/`version`; server returns 409 if another doctor edited meanwhile).
+  - Done when: concurrent edit test returns 409.
+
+- [ ] **3B.7 Real-time chat instead of polling**
+  - Files: `PatientDoctorChat.tsx`, `ChatWidget.tsx`, server.
+  - Do: server emits `message:new` to both participants' rooms after saving. Clients listen to it and append. Keep one slow fallback poll (e.g. 60s) only when the socket is disconnected. Mark-as-read via socket event with ownership check.
+  - Done when: no 10s interval remains while the socket is connected (check network tab / test).
+
+---
+
+## PHASE 4 — Large test data (dev/staging only)
+
+- [ ] **4.1 Seed script skeleton**
+  - Files: `scripts/seed.ts`, `package.json` script `seed`.
+  - Do: use `@faker-js/faker` (Arabic locale where possible) with a fixed seed so runs are reproducible. Script **refuses to run** when `NODE_ENV=production`. Idempotent (`--reset` flag drops seed data only, identified by an `isSeed` flag/email domain `@seed.test`).
+  - Done when: running twice produces the same dataset, and production run exits with an error.
+
+- [ ] **4.2 Doctors**
+  - Do: 150–300 doctors spread evenly across **every** key in `src/shared/specialties.ts`, Egyptian-style names, varied `verificationStatus` (approved ~70%, pending ~15%, rejected ~10%, suspended ~5%), years of experience, placeholder avatars.
+  - Done when: each specialty has at least 5 approved doctors.
+
+- [ ] **4.3 Patients and assignments**
+  - Do: 2,000–5,000 patients, ages/genders varied, each assigned to 1–3 doctors via `assignedDoctorIds`.
+  - Done when: `canAccessPatient` tests pass on seeded data.
+
+- [ ] **4.4 Scans and reviews**
+  - Do: 10,000+ scans of types X-Ray / CT / MRI / lab, all severities, using a **small pool** of generic placeholder images reused via storage keys (do not duplicate bytes). Generate AI results shaped like `DiagnosticResult`. Create reviews with all three statuses and some scans with multiple reviews.
+  - Done when: dashboard stats (`/api/dashboard/stats`) show realistic distributions.
+
+- [ ] **4.5 Conversations and notifications**
+  - Do: conversations with 5–50 messages each across several months, matching notifications (read/unread mix) including the new types from 3B.2.
+  - Done when: notification bell and chat lists load with pagination quickly.
+
+- [ ] **4.6 Test accounts**
+  - Do: print a table at the end of seeding with one login per role (admin, doctor per specialty sample, patient) and a shared dev-only password. Never reused in production.
+  - Done when: logging in with each works in dev.
+
+- [ ] **4.7 Load test**
+  - Do: add k6 (or Artillery) scripts for login, list scans (paginated), send message, doctor edit diagnosis. Record p95 latency in `docs/OPERATIONS.md`.
+  - Done when: p95 under 500ms for list endpoints on the seeded DB (adjust target with owner if hardware is limited).
+
+---
+
+## PHASE 5 — Quality and performance
+
+- [ ] **5.1 Data fetching layer**
+  - Do: adopt `@tanstack/react-query` for lists and mutations; remove manual `useEffect` fetch + `setInterval` patterns step by step (dashboard, scans, notifications, admin).
+  - Done when: no hand-written polling remains except the chat fallback.
+
+- [ ] **5.2 Split large components**
+  - Do: split `DoctorDashboard.tsx` and `PatientView.tsx` into focused components (scan list, scan details, edit modal, chat panel, stats). Behavior unchanged.
+  - Done when: each file under ~400 lines; all tests still pass.
+
+- [ ] **5.3 Performance**
+  - Do: reduce heavy blur/animation on mobile (`prefers-reduced-motion`), lazy-load charts and modals, virtualize long lists, set image `loading="lazy"`.
+  - Done when: Lighthouse performance on mobile is at least 80 for the main screens.
+
+- [ ] **5.4 Tests**
+  - Do: Vitest unit tests (hooks, parsers, access control); Playwright E2E for the full flow: register → upload scan → AI result → doctor edits → patient gets notification → patient listens to doctor chat message.
+  - Done when: CI runs both and passes.
+
+- [ ] **5.5 Accessibility and RTL**
+  - Do: check contrast, keyboard navigation, focus states in modals, `aria-label`s on icon buttons, correct `dir`/`lang`.
+  - Done when: axe scan shows no critical issues on main screens.
+
+- [ ] **5.6 Error handling**
+  - Do: a React error boundary, consistent Arabic error messages, central handling for 401/403/429 in `apiClient` (no silent failures).
+  - Done when: simulated server errors show friendly messages.
+
+---
+
+## PHASE 6 — Deployment
+
+- [ ] **6.1 Containers and env**
+  - Do: Dockerfile (multi-stage), `docker-compose` for local (app + Postgres + MinIO + coturn), env validation at startup with zod.
+  - Done when: `docker compose up` runs the whole system from a clean checkout.
+
+- [ ] **6.2 CI/CD**
+  - Do: pipeline with install → typecheck → lint → unit → E2E → audit → build → deploy to staging.
+  - Done when: a PR runs all checks automatically.
+
+- [ ] **6.3 Observability**
+  - Do: structured logging (pino) with PII redaction, Sentry for frontend and backend, `/healthz` and `/readyz`, basic metrics.
+  - Done when: a forced error appears in Sentry and logs contain no tokens or patient text.
+
+- [ ] **6.4 HTTPS and proxy**
+  - Do: Nginx or Caddy with HTTPS, HSTS, WebSocket upgrade for Socket.IO, gzip/brotli.
+  - Done when: SSL Labs-style check is clean on staging.
+
+- [ ] **6.5 Pre-launch checklist**
+  - Do: verify every item: demo disabled, seed script blocked, secrets rotated, backups tested, rate limits on, consent flow on, audit logs on, privacy policy live, medical disclaimer visible ("AI result is preliminary, not a final diagnosis").
+  - Done when: checklist signed off by the owner.
+
+---
+
+## Progress log
+
+(append one entry per finished step: `step X.Y — date — what changed — anything the owner must know`)
