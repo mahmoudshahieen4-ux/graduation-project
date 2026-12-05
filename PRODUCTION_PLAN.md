@@ -32,15 +32,15 @@
 
 ## PHASE 0 — Recon
 
-- [ ] **0.1 Locate the backend**
+- [x] **0.1 Locate the backend**
   - Do: find the server entry (e.g. `server.ts`), routes, DB/storage layer, socket handlers. Write a short map into `docs/ARCHITECTURE.md` (file → responsibility).
   - Done when: `docs/ARCHITECTURE.md` lists every route in the form `METHOD /path → handler file → middleware used`.
 
-- [ ] **0.2 Baseline health**
+- [x] **0.2 Baseline health**
   - Do: run install, `tsc --noEmit`, lint, existing tests, and the app locally. Record results.
   - Done when: baseline results are in the progress log (do not fix unrelated failures yet).
 
-- [ ] **0.3 Route security audit table**
+- [x] **0.3 Route security audit table**
   - Do: in `docs/ARCHITECTURE.md` add a table: route | auth required? | role check | ownership check (`canAccessPatient`/`canAccessCall`) | validated by zod?
   - Done when: every route has all four columns filled. Mark gaps with `GAP`.
 
@@ -272,4 +272,30 @@
 
 ## Progress log
 
-(append one entry per finished step: `step X.Y — date — what changed — anything the owner must know`)
+### step 0.1 — 2026-12-05 — Backend architecture documented
+
+- Created `docs/ARCHITECTURE.md` with complete route mapping
+- Main server file is `server.ts` (~4700 lines) with all routes inline
+- One additional route module: `routes/patientRecords.ts`
+- Storage: Dual mode (in-memory JSON files + optional MongoDB)
+- Socket.IO configured but chat still uses polling (needs migration)
+
+### step 0.2 — 2026-12-05 — Baseline health check completed
+
+- ✅ TypeScript check: `tsc --noEmit` passed with no errors
+- ✅ Linter: `npm run lint` passed
+- ✅ Tests: 26/26 tests passed (all green)
+- ✅ Server: Running successfully on port 5000
+- ✅ Dependencies: All installed correctly with npm
+
+### step 0.3 — 2026-12-05 — Security audit table added
+
+- Added comprehensive security audit table to `docs/ARCHITECTURE.md`
+- Identified 55+ API routes with security status
+- Found critical gaps:
+  - Chat impersonation: client sends `senderId` (must use token only)
+  - Missing ownership checks on many `:id` routes
+  - Weak Zod validation (many routes use manual checks)
+  - No CSRF protection
+  - WebRTC using `z.any()` schemas
+- All gaps marked with `GAP` for Phase 1 fixes
