@@ -459,41 +459,41 @@
     - `notification:read`
   - Added cleanup on `disconnect` event to remove rate limiter state
 - **Existing security measures** (already in place, verified):
-  - ? Authentication in handshake middleware (Step 1.4: cookie-based)
-  - ? Users automatically join only their own room (`socket.join(user.id)`)
-  - ? Call permission checks via `canCallUser()` function
-  - ? Bidirectional call validation (both caller and callee verified)
-  - ? Call state machine validation (ringing ? accepted ? ended)
+  - ✓ Authentication in handshake middleware (Step 1.4: cookie-based)
+  - ✓ Users automatically join only their own room (`socket.join(user.id)`)
+  - ✓ Call permission checks via `canCallUser()` function
+  - ✓ Bidirectional call validation (both caller and callee verified)
+  - ✓ Call state machine validation (ringing → accepted → ended)
 - **Security improvements**:
-  - ? Prevents malformed WebRTC signaling data from crashing the server
-  - ? Prevents DoS attacks via event flooding (rate limiting)
-  - ? Validates all SDP and ICE candidate fields with strict schemas
-  - ? Rejects payloads exceeding size limits (SDP: 50KB, candidate: 5KB)
-  - ? Users cannot spoof call signals to unrelated users (existing canCallUser checks)
-  - ? Clear error messages for validation failures
+  - ✓ Prevents malformed WebRTC signaling data from crashing the server
+  - ✓ Prevents DoS attacks via event flooding (rate limiting)
+  - ✓ Validates all SDP and ICE candidate fields with strict schemas
+  - ✓ Rejects payloads exceeding size limits (SDP: 50KB, candidate: 5KB)
+  - ✓ Users cannot spoof call signals to unrelated users (existing canCallUser checks)
+  - ✓ Clear error messages for validation failures
 - **Next**: Continue with Step 1.7 (Demo mode disabled in production)
 
-### step 1.7 � 2025-12-05 � Demo mode protection in production
+### step 1.7 — 2025-12-05 — Demo mode protection in production
 
 - **Verified existing protection mechanisms**:
-  - ? `resolveDemoEnabled()` in `src/security/auth-config.ts`:
+  - ✓ `resolveDemoEnabled()` in `src/security/auth-config.ts`:
     - Automatically returns `false` when `IS_PRODUCTION` is `true`
     - Ignores `ENABLE_DEMO` env variable in production
     - Only allows demo mode in development (`!isProduction`)
-  - ? Demo endpoint protection in `server.ts`:
+  - ✓ Demo endpoint protection in `server.ts`:
     - `/api/auth/demo` endpoint wrapped in `if (ENABLE_DEMO)` conditional
     - `else` block returns 404 with clear error message in production
-  - ? Demo account filtering:
+  - ✓ Demo account filtering:
     - `findUserByEmail()`: Returns `null` for demo emails in production
     - `findUserById()`: Returns `null` for demo user IDs in production
     - `findPatientById()`: Returns `null` for demo patients in production
     - Patient listings filter out demo accounts via `DEMO_USER_IDS` check
-  - ? Demo user constants defined:
+  - ✓ Demo user constants defined:
     - `DEMO_USER_IDS`: Set of demo user IDs (doc-1, pat-1, pat-2, pat-3, admin-1)
     - `DEMO_ACCOUNT_EMAILS`: Set of demo emails (doctor@medical.ai, patient@medical.ai, etc.)
 - **Enhanced error messages**:
   - Updated demo endpoint 404 response with bilingual message
-  - Arabic: "?????? ???????? ??? ???? ?? ???? ???????"
+  - Arabic: "تسجيل الدخول التجريبي غير متاح في بيئة الإنتاج"
   - English: "Demo login is not available in production environment"
 - **Added documentation comments** (Step 1.7):
   - Documented `ENABLE_DEMO` behavior at declaration
@@ -505,17 +505,17 @@
   - Documents expected behavior in production mode
   - Placeholder tests for demo account filtering
 - **Security guarantees**:
-  - ? Demo endpoint returns 404 in production (not registered when ENABLE_DEMO is false)
-  - ? Demo accounts cannot authenticate in production (blocked at findUserByEmail)
-  - ? Demo users invisible to all queries in production (filtered at database layer)
-  - ? Demo mode flag automatically false in production (enforced by resolveDemoEnabled)
-  - ? No way to enable demo mode in production via environment variables
+  - ✓ Demo endpoint returns 404 in production (not registered when ENABLE_DEMO is false)
+  - ✓ Demo accounts cannot authenticate in production (blocked at findUserByEmail)
+  - ✓ Demo users invisible to all queries in production (filtered at database layer)
+  - ✓ Demo mode flag automatically false in production (enforced by resolveDemoEnabled)
+  - ✓ No way to enable demo mode in production via environment variables
 - **Configuration**:
   - Development: `ENABLE_DEMO=true` (default) or `ENABLE_DEMO=false` (optional)
   - Production (`NODE_ENV=production`): Demo always disabled, cannot be overridden
 - **Next**: Continue with Step 1.8 (TURN credentials from server)
 
-### step 1.8 � 2025-12-05 � Moved TURN credentials from frontend to backend
+### step 1.8 — 2025-12-05 — Moved TURN credentials from frontend to backend
 
 - **Created new backend endpoint** `GET /api/calls/ice-servers`:
   - Protected with `requireAuth` middleware (authenticated users only)
@@ -533,16 +533,16 @@
   - Graceful fallback: uses STUN-only if backend fetch fails
 - **Updated `.env.example`**:
   - Moved TURN configuration from client section to server section
-  - Renamed: `VITE_TURN_*` ? `TURN_*` (server-side only)
+  - Renamed: `VITE_TURN_*` → `TURN_*` (server-side only)
   - Added documentation: TURN credentials now read by backend, not frontend
   - Clarified that TURN is optional but recommended for production
 - **Security improvements**:
-  - ? TURN secrets no longer embedded in frontend bundle
-  - ? Verified: `grep dist/` shows no TURN credentials in built JavaScript
-  - ? TURN credentials only accessible to authenticated users via API
-  - ? Credentials never exposed to browser console or network inspector
-  - ? Easier credential rotation: update server env vars only, no rebuild needed
-  - ? Prevents unauthorized TURN server usage
+  - ✓ TURN secrets no longer embedded in frontend bundle
+  - ✓ Verified: `grep dist/` shows no TURN credentials in built JavaScript
+  - ✓ TURN credentials only accessible to authenticated users via API
+  - ✓ Credentials never exposed to browser console or network inspector
+  - ✓ Easier credential rotation: update server env vars only, no rebuild needed
+  - ✓ Prevents unauthorized TURN server usage
 - **Benefits**:
   - Credentials can be rotated without rebuilding the frontend
   - Single source of truth for ICE server configuration
@@ -565,15 +565,15 @@
   - **Logout**: Added audit log for `logout` action on POST `/api/auth/logout`
   - **Doctor profile updates**: Added audit log for `doctor.update` action on PATCH `/api/doctors/:id`
 - **Existing comprehensive logging** (verified present):
-  - ? Login: `login` action on successful authentication
-  - ? Demo login: `demo_login` action for demo accounts
-  - ? Registration: `register` action for new accounts
-  - ? Patient updates: `patient.update` via auditChangeOrRespond
-  - ? Scan uploads: `scan.upload` on POST `/api/diagnose`
-  - ? Diagnosis updates: `scan.update_diagnosis` on PUT `/api/scans/:id/diagnosis`
-  - ? Diagnosis reviews: `diagnosis_review.create` on POST `/api/scans/:id/reviews`
-  - ? Doctor verification: `doctor.verify`, `doctor.reject`, `doctor.suspend` on admin actions
-  - ? Verification requests: `verification_request.submit`, `verification_request.review`
+  - ✓ Login: `login` action on successful authentication
+  - ✓ Demo login: `demo_login` action for demo accounts
+  - ✓ Registration: `register` action for new accounts
+  - ✓ Patient updates: `patient.update` via auditChangeOrRespond
+  - ✓ Scan uploads: `scan.upload` on POST `/api/diagnose`
+  - ✓ Diagnosis updates: `scan.update_diagnosis` on PUT `/api/scans/:id/diagnosis`
+  - ✓ Diagnosis reviews: `diagnosis_review.create` on POST `/api/scans/:id/reviews`
+  - ✓ Doctor verification: `doctor.verify`, `doctor.reject`, `doctor.suspend` on admin actions
+  - ✓ Verification requests: `verification_request.submit`, `verification_request.review`
 - **Created comprehensive documentation** `docs/AUDIT_EVENTS.md`:
   - Lists all audit event types with descriptions
   - Documents trigger conditions and who can perform actions
@@ -596,14 +596,14 @@
   }
   ```
 - **Security improvements**:
-  - ? Complete audit trail for all sensitive operations
-  - ? Immutable logs (no modification or deletion via API)
-  - ? IP address tracking for unauthorized access detection
-  - ? User agent logging for suspicious client identification
-  - ? Sensitive data never logged (passwords, tokens, images)
-  - ? Admin-only access to audit logs via GET `/api/audit-logs`
-  - ? Pagination support (last 100 entries)
-  - ? Indexed by actorId, action, createdAt in MongoDB
+  - ✓ Complete audit trail for all sensitive operations
+  - ✓ Immutable logs (no modification or deletion via API)
+  - ✓ IP address tracking for unauthorized access detection
+  - ✓ User agent logging for suspicious client identification
+  - ✓ Sensitive data never logged (passwords, tokens, images)
+  - ✓ Admin-only access to audit logs via GET `/api/audit-logs`
+  - ✓ Pagination support (last 100 entries)
+  - ✓ Indexed by actorId, action, createdAt in MongoDB
 - **Compliance benefits**:
   - Supports HIPAA audit trail requirements
   - Facilitates GDPR data access requests
@@ -637,12 +637,12 @@
   - `data_processing`: General data processing consent (future)
   - `marketing`: Marketing communications consent (future)
 - **Security and compliance**:
-  - ? Consent tracked with IP address and user agent for audit trail
-  - ? Versioned consent (tracks privacy policy version accepted)
-  - ? Revocable consent (users can withdraw at any time)
-  - ? Audit logs for consent grant/revoke actions
-  - ? GDPR Article 7 compliance (consent must be freely given, specific, informed)
-  - ? HIPAA compliance (authorization for PHI disclosure)
+  - ✓ Consent tracked with IP address and user agent for audit trail
+  - ✓ Versioned consent (tracks privacy policy version accepted)
+  - ✓ Revocable consent (users can withdraw at any time)
+  - ✓ Audit logs for consent grant/revoke actions
+  - ✓ GDPR Article 7 compliance (consent must be freely given, specific, informed)
+  - ✓ HIPAA compliance (authorization for PHI disclosure)
 - **Future enhancements** (not in scope for Step 1.10):
   - Privacy policy page in frontend
   - "Delete my account and data" endpoint (GDPR right to erasure)
@@ -653,18 +653,18 @@
 ### step 1.11 � 2025-12-05 � Dependency and secret hygiene verification
 
 - **Verified existing security measures**:
-  - ? `.env.example` exists with no real secrets (placeholder values only)
-  - ? `.gitignore` properly excludes:
+  - ✓ `.env.example` exists with no real secrets (placeholder values only)
+  - ✓ `.gitignore` properly excludes:
     - `.env*` (all env files except .env.example)
     - `node_modules/`
     - `dist/`, `build/`, `coverage/`
     - `data/` (contains sensitive JSON files)
-  - ? `resolveJwtSecret()` already implemented (Step 1.3):
+  - ✓ `resolveJwtSecret()` already implemented (Step 1.3):
     - Requires 32+ byte secret in production
     - Rejects common weak secrets ("secret", "change-me", etc.)
     - Throws error on startup if weak secret in production
     - Generates random secret in development if not provided
-  - ? No hardcoded secrets in codebase:
+  - ✓ No hardcoded secrets in codebase:
     - TURN credentials moved to server env (Step 1.8)
     - JWT secret read from env with validation
     - Gemini API key read from env
@@ -681,10 +681,10 @@
   - Client-side only: `VITE_API_BASE`
   - Removed: `VITE_TURN_*` (moved to server in Step 1.8)
 - **Secret rotation readiness**:
-  - ? JWT_SECRET: Restart required (acceptable for critical secret)
-  - ? TURN credentials: Restart required, no frontend rebuild (Step 1.8)
-  - ? Gemini API key: Restart required
-  - ? MongoDB URI: Restart required
+  - ✓ JWT_SECRET: Restart required (acceptable for critical secret)
+  - ✓ TURN credentials: Restart required, no frontend rebuild (Step 1.8)
+  - ✓ Gemini API key: Restart required
+  - ✓ MongoDB URI: Restart required
 - **Production deployment checklist**:
   1. Set strong JWT_SECRET (32+ bytes, random)
   2. Set real GEMINI_API_KEY
@@ -694,11 +694,11 @@
   6. Optional: Configure TURN\_\* for WebRTC
   7. Never commit .env files to git
 - **Compliance status**:
-  - ? No secrets in source control
-  - ? No secrets in build artifacts (verified in Step 1.8)
-  - ? Strong secret enforcement in production
-  - ? Proper .gitignore coverage
-  - ? Environment-based configuration
+  - ✓ No secrets in source control
+  - ✓ No secrets in build artifacts (verified in Step 1.8)
+  - ✓ Strong secret enforcement in production
+  - ✓ Proper .gitignore coverage
+  - ✓ Environment-based configuration
 
 ## ?? Phase 1 (Security) COMPLETED! 11/11 steps done (100%)
 
@@ -738,7 +738,7 @@ The application is now production-ready from a security perspective! ??
 - ? Models TypeScript compilation passes
 - **Next**: Step 2.2 - Migrate data access layer to use new models
 
-### step 2.2 � 2025-12-05 � Migrated to new MongoDB models
+### step 2.2 � 2025-12-05 � Migrated to new MongoDB models
 
 - Removed all duplicate schema definitions from server.ts (200+ lines of old schemas)
 - Replaced with imports from `src/models/index.ts`

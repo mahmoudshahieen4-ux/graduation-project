@@ -4,7 +4,7 @@
 
 A production-ready medical diagnosis system using Google Gemini AI for preliminary scan analysis, with comprehensive security, real-time doctor-patient communication, and full GDPR/HIPAA compliance.
 
-[![Security](https://img.shields.io/badge/security-hardened-brightgreen)](docs/PHASE1_COMPLETION_SUMMARY.md)
+[![Security](https://img.shields.io/badge/security-hardened-brightgreen)](#-security-features-phase-1---complete)
 [![GDPR](https://img.shields.io/badge/GDPR-compliant-blue)](docs/AUDIT_EVENTS.md)
 [![HIPAA](https://img.shields.io/badge/HIPAA-ready-blue)](docs/AUDIT_EVENTS.md)
 
@@ -201,7 +201,7 @@ NODE_ENV=production node dist/server.cjs
 - ✅ Comprehensive audit trail
 - ✅ Privacy policy versioning
 
-**See [Phase 1 Completion Summary](docs/PHASE1_COMPLETION_SUMMARY.md) for details.**
+**See [Production Plan](PRODUCTION_PLAN.md) for security implementation details.**
 
 ---
 
@@ -209,9 +209,9 @@ NODE_ENV=production node dist/server.cjs
 
 ### Core Documentation
 
+- [Production Plan](PRODUCTION_PLAN.md) - Complete development roadmap and progress
 - [Architecture Overview](docs/ARCHITECTURE.md) - System design and API routes
 - [Audit Events](docs/AUDIT_EVENTS.md) - Security event logging
-- [Phase 1 Summary](docs/PHASE1_COMPLETION_SUMMARY.md) - Security completion
 
 ### Configuration
 
