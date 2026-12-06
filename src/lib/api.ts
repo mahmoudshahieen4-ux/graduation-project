@@ -1,5 +1,5 @@
-// T3.1: Secure API client - replaces window.fetch override
-// Only adds Authorization to same-origin requests
+// Step 1.4: Secure API client with httpOnly cookies
+// Tokens are now stored in httpOnly cookies, not localStorage
 
 const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE) || "";
 
@@ -17,25 +17,24 @@ export async function apiClient(
 
   const headers = new Headers(init?.headers);
   
-  // T3.1: Only add Authorization to same-origin requests
-  if (isSameOrigin && !init?.skipAuth) {
-    const token = localStorage.getItem("med_token");
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
-    }
-  }
+  // Step 1.4: Use credentials: 'include' to send httpOnly cookies
+  const fetchInit: RequestInit = {
+    ...init,
+    headers,
+    credentials: isSameOrigin ? 'include' : 'same-origin',
+  };
 
-  const response = await fetch(input, { ...init, headers });
+  const response = await fetch(input, fetchInit);
 
-  // T3.1: Handle 401 - clear tokens but DON'T redirect
-  // Let each component decide how to handle 401
+  // Step 1.4: Handle 401 - clear only non-sensitive client-side data
+  // Cookies are cleared by the server
   if (response.status === 401 && !init?.skipAuth) {
-    const hadToken = localStorage.getItem("med_token");
-    if (hadToken) {
-      localStorage.removeItem("med_token");
-      localStorage.removeItem("med_user");
-      // Don't redirect - let React handle the state change
+    // Remove only UI state, not tokens (tokens are httpOnly)
+    const userDataKey = 'med_user';
+    if (localStorage.getItem(userDataKey)) {
+      localStorage.removeItem(userDataKey);
     }
+    // Let React handle the state change
   }
 
   return response;

@@ -79,6 +79,8 @@ async function apiRequest<T>(
     throw new Error("حدث خطأ في الاتصال بالخادم.");
   }
 
+  // For cookie-based auth endpoints, response body may be minimal (just user data, no token)
+  // If data is null but response is ok, return empty object as fallback
   if (data === null) {
     // حتى لو response.ok=true لكن النص ليس JSON
     if (text && text.includes("<html")) {
@@ -86,7 +88,8 @@ async function apiRequest<T>(
         `الخادم لم يرجع JSON (HTML بدلًا منه). تأكد من تشغيل backend. (${endpoint})`
       );
     }
-    throw new Error("الاستجابة لم تكن JSON صالحاً.");
+    // Return empty object for endpoints that don't return JSON body
+    return {} as T;
   }
 
   return data as T;
@@ -225,13 +228,15 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
       abortControllerRef.current = controller;
 
       // نرسل فقط role إلى الخادم، وهو يعرف بيانات الحساب التجريبي
-      const data = await apiRequest<{ user: AppUser; token: string }>(
+      // Cookie-based auth: server sets httpOnly cookie, response contains only user data
+      const data = await apiRequest<{ user: AppUser }>(
         "/api/auth/demo",  // نقطة نهاية مخصصة للدخول التجريبي
         "POST",
         { role },
         controller.signal
       );
-      onLoginSuccess(data.user, data.token);
+      // Pass empty string as token since we're using cookies now
+      onLoginSuccess(data.user, "");
     } catch (err: any) {
       if (err.name === "AbortError") return;
       setError(err.message || "فشل تسجيل الدخول التجريبي");
@@ -313,7 +318,8 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
             specialtyLabel: role === UserRole.DOCTOR ? specialty : undefined,
           };
 
-      const data = await apiRequest<{ user: AppUser; token: string }>(
+      // Cookie-based auth: server sets httpOnly cookie, response contains only user data
+      const data = await apiRequest<{ user: AppUser }>(
         endpoint,
         "POST",
         body,
@@ -323,7 +329,8 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
       if (!isLogin) {
         setSuccess("✅ تم إنشاء الحساب بنجاح! جارٍ تسجيل الدخول...");
       }
-      onLoginSuccess(data.user, data.token);
+      // Pass empty string as token since we're using cookies now
+      onLoginSuccess(data.user, "");
     } catch (err: any) {
       if (err.name === "AbortError") return;
       setError(err.message || "حدث خطأ غير متوقع");

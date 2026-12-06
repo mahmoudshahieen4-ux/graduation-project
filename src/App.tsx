@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { User, UserRole } from "./types";
-import { getSocket, setSocketAuthToken } from "./lib/socket";
+import { getSocket } from "./lib/socket";
 import { api } from "./lib/api";
 const Auth = lazy(() => import("./components/Auth"));
 const DoctorDashboard = lazy(() => import("./components/DoctorDashboard"));
@@ -14,53 +14,73 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<"dashboard">("dashboard");
 
   // Define handleLogout first so it can be used in useEffect
-  const handleLogout = () => {
-    setSocketAuthToken(null);
+  const handleLogout = async () => {
+    try {
+      // Call logout endpoint to clear httpOnly cookies
+      await api.post("/api/auth/logout", {});
+    } catch (error) {
+      console.error("Logout request failed:", error);
+    }
+    
     setUser(null);
     setToken(null);
-    localStorage.clear();
+    // Clear any remaining localStorage data
+    localStorage.removeItem("med_user");
+    localStorage.removeItem("med_token");
   };
 
-  // Load existing session on boot
+  // Load existing session on boot - with cookie-based auth, verify session via /api/auth/me
   useEffect(() => {
     const savedUser = localStorage.getItem("med_user");
-    const savedToken = localStorage.getItem("med_token");
-    if (savedUser && savedToken) {
-      try {
-        const parsedUser = JSON.parse(savedUser) as User;
-        setUser(parsedUser);
-        setToken(savedToken);
-        setSocketAuthToken(savedToken); // T2.9: Set socket token on load
+    
+    // Try to restore session from cookie by calling /api/auth/me
+    api.get("/api/auth/me")
+      .then(async response => {
+        if (response.status === 401) {
+          // No valid session - clear any stale localStorage and stay on login page
+          console.log("No active session, please login");
+          localStorage.removeItem("med_user");
+          localStorage.removeItem("med_token");
+          setUser(null);
+          setToken(null);
+          return;
+        }
+        if (!response.ok) {
+          console.warn("Could not verify session");
+          // If we have saved user but can't verify, try to use saved data for offline mode
+          if (savedUser) {
+            try {
+              const parsedUser = JSON.parse(savedUser) as User;
+              setUser(parsedUser);
+              setToken("cookie-based"); // Placeholder to indicate logged in state
+            } catch (err) {
+              console.error("Invalid saved session data:", err);
+              localStorage.removeItem("med_user");
+            }
+          }
+          return;
+        }
         
-        // Verify token is still valid
-        api.get("/api/auth/me")
-          .then(async response => {
-            if (response.status === 401) {
-              // Token expired or invalid - clear and stay on login page
-              console.log("Session expired, please login again");
-              localStorage.clear();
-              setUser(null);
-              setToken(null);
-              setSocketAuthToken(null);
-              return;
-            }
-            if (!response.ok) {
-              console.warn("Could not verify session");
-              return;
-            }
-            const currentUser = await response.json() as User;
-            setUser(currentUser);
-            localStorage.setItem("med_user", JSON.stringify(currentUser));
-          })
-          .catch(error => {
-            console.error("Could not refresh the signed-in user profile:", error);
-            // Keep the saved user for offline/demo mode
-          });
-      } catch (err) {
-        console.error("Invalid saved session data:", err);
-        localStorage.clear();
-      }
-    }
+        // Valid session exists - restore user from server response
+        const currentUser = await response.json() as User;
+        setUser(currentUser);
+        setToken("cookie-based"); // Placeholder to indicate logged in state
+        localStorage.setItem("med_user", JSON.stringify(currentUser));
+      })
+      .catch(error => {
+        console.error("Could not verify session on boot:", error);
+        // Try to use saved user data for offline/demo mode
+        if (savedUser) {
+          try {
+            const parsedUser = JSON.parse(savedUser) as User;
+            setUser(parsedUser);
+            setToken("cookie-based");
+          } catch (err) {
+            console.error("Invalid saved session data:", err);
+            localStorage.removeItem("med_user");
+          }
+        }
+      });
   }, []);
 
   useEffect(() => {
@@ -85,10 +105,9 @@ export default function App() {
 
   const handleLoginSuccess = (newUser: User, newToken: string) => {
     setUser(newUser);
-    setToken(newToken);
+    setToken("cookie-based"); // Placeholder to indicate logged in state
     localStorage.setItem("med_user", JSON.stringify(newUser));
-    localStorage.setItem("med_token", newToken);
-    setSocketAuthToken(newToken);
+    // Don't store token in localStorage anymore - it's in httpOnly cookie
     
     setActiveTab("dashboard");
   };

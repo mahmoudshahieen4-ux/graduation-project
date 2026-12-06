@@ -352,3 +352,37 @@
   - Protected against brute-force password attacks
   - Automatic migration of weak password hashes
   - Clear security policy enforcement
+
+### step 1.4 — 2025-12-05 — Migrated to httpOnly cookie authentication with refresh token rotation
+
+- **Decision**: Replaced localStorage JWT tokens with httpOnly cookies for enhanced security
+- **Backend changes** (server.ts):
+  - Installed `cookie-parser` middleware
+  - Created new token functions:
+    - `signAccessToken()`: 15-minute expiry for short-lived access
+    - `signRefreshToken()`: 7-day expiry with jti tracking
+    - `setAuthCookies()`: Sets httpOnly, secure, sameSite cookies
+    - `clearAuthCookies()`: Clears both access and refresh tokens
+    - `extractToken()`: Reads from cookies first, falls back to Authorization header
+    - `revokeRefreshToken()`: Invalidates refresh tokens on logout
+  - Updated `requireAuth` middleware to use `extractToken()` (cookie-first)
+  - Updated Socket.IO middleware to parse cookies from handshake headers
+  - Modified all auth endpoints (login, register, demo) to call `setAuthCookies()`
+  - Added POST `/api/auth/logout` endpoint with token revocation
+  - Added POST `/api/auth/refresh` endpoint with token rotation (old refresh token invalidated)
+  - Cookie settings: httpOnly, secure (production), sameSite: 'lax', domain/path configured
+- **Frontend changes**:
+  - `src/lib/api.ts`: Added `credentials: 'include'`, removed localStorage token reads
+  - `src/lib/socket.ts`: Added `withCredentials: true`, removed token handling
+  - `src/components/Auth.tsx`: Updated to expect user-only response (no token in body)
+  - `src/App.tsx`: Session restoration via `/api/auth/me` (cookie-based), logout calls server endpoint
+  - Removed all `setSocketAuthToken()` calls (no longer needed)
+  - User data still cached in localStorage for offline mode, but token is cookie-only
+- **Security improvements**:
+  - ✅ Tokens cannot be accessed by JavaScript (XSS protection)
+  - ✅ Automatic CSRF protection via sameSite cookie attribute
+  - ✅ Refresh token rotation prevents token replay attacks
+  - ✅ Short-lived access tokens (15m) limit exposure window
+  - ✅ Secure cookie flag in production ensures HTTPS-only transmission
+- **Backward compatibility**: Authorization header still supported for API clients
+- **Next**: Test the full login/logout/refresh flow, then continue with Step 1.5 (HTTP hardening)

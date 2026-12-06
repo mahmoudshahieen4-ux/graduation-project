@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { Socket } from "socket.io-client";
 import { User } from "../types";
-import { getSocket, setSocketAuthToken } from "../lib/socket";
+import { getSocket } from "../lib/socket";
 import { api } from "../lib/api";
 
 export interface Notification {

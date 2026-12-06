@@ -12,6 +12,7 @@ import { SignJWT, jwtVerify } from "jose";
 import helmet from "helmet";
 import compression from "compression";
 import rateLimit from "express-rate-limit";
+import cookieParser from "cookie-parser"; // Step 1.4: Cookie parser for httpOnly cookies
 import {
   User,
   UserRole,
@@ -138,7 +139,24 @@ const io = new SocketIOServer(httpServer, {
   pingInterval: 25000,
 });
 io.use(async (socket, next) => {
-  const token = socket.handshake.auth?.token;
+  // Step 1.4: Extract token from cookies
+  const cookieHeader = socket.handshake.headers.cookie;
+  let token: string | null = null;
+  
+  if (cookieHeader) {
+    const cookies = cookieHeader.split(';').reduce((acc, cookie) => {
+      const [key, value] = cookie.trim().split('=');
+      acc[key] = value;
+      return acc;
+    }, {} as Record<string, string>);
+    token = cookies['access_token'] || null;
+  }
+  
+  // Fallback to auth token for backward compatibility during migration
+  if (!token && socket.handshake.auth?.token) {
+    token = socket.handshake.auth.token;
+  }
+  
   const payload = typeof token === "string" ? await verifyToken(token) : null;
   if (!payload) return next(new Error("Authentication required."));
 
@@ -182,6 +200,9 @@ app.use(helmet({
 
 // T3.2: Compression
 app.use(compression());
+
+// Step 1.4: Cookie parser middleware
+app.use(cookieParser());
 
 app.use(express.json({ limit: "50mb" }));
 app.use(
@@ -911,29 +932,78 @@ function base64Url(value: Buffer | string) {
     .replace(/\//g, "_");
 }
 
-// T3.1: Secure JWT implementation using jose library
+// Step 1.4: Token generation and cookie management
 const JWT_SECRET_KEY = new TextEncoder().encode(JWT_SECRET);
 const JWT_ISSUER = "medical-diagnosis-system";
 const JWT_AUDIENCE = "medical-app";
+const ACCESS_TOKEN_EXPIRY = "15m"; // Short-lived access token
+const REFRESH_TOKEN_EXPIRY = "7d"; // Long-lived refresh token
 
-// T3.6: Secure ID generation with crypto.randomUUID()
-function newId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
-}
+// Step 1.4: Store active refresh tokens (in-memory for now - should be Redis/DB in production)
+const refreshTokens = new Map<string, { userId: string; expiresAt: number }>();
 
-async function signToken(userId: string): Promise<string> {
+async function signAccessToken(userId: string): Promise<string> {
   const jti = crypto.randomUUID();
-  return await new SignJWT({ sub: userId })
+  return await new SignJWT({ sub: userId, type: "access" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
     .setIssuer(JWT_ISSUER)
     .setAudience(JWT_AUDIENCE)
     .setJti(jti)
-    .setExpirationTime("60m") // T3.1: Reduced from 8 hours to 60 minutes
+    .setExpirationTime(ACCESS_TOKEN_EXPIRY)
     .sign(JWT_SECRET_KEY);
 }
 
-async function verifyToken(token: string): Promise<{ sub: string; exp: number; jti: string } | null> {
+async function signRefreshToken(userId: string): Promise<string> {
+  const jti = crypto.randomUUID();
+  const expiresAt = Date.now() + (7 * 24 * 60 * 60 * 1000); // 7 days
+  
+  refreshTokens.set(jti, { userId, expiresAt });
+  
+  return await new SignJWT({ sub: userId, type: "refresh" })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuedAt()
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
+    .setJti(jti)
+    .setExpirationTime(REFRESH_TOKEN_EXPIRY)
+    .sign(JWT_SECRET_KEY);
+}
+
+async function signToken(userId: string): Promise<string> {
+  // Legacy function - kept for compatibility with old code
+  return await signAccessToken(userId);
+}
+
+function setAuthCookies(res: express.Response, accessToken: string, refreshToken: string): void {
+  const cookieOptions: express.CookieOptions = {
+    httpOnly: true,
+    secure: IS_PRODUCTION, // HTTPS only in production
+    sameSite: 'lax', // CSRF protection
+    path: '/',
+  };
+
+  res.cookie('access_token', accessToken, {
+    ...cookieOptions,
+    maxAge: 15 * 60 * 1000, // 15 minutes
+  });
+
+  res.cookie('refresh_token', refreshToken, {
+    ...cookieOptions,
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  });
+}
+
+function clearAuthCookies(res: express.Response): void {
+  res.clearCookie('access_token');
+  res.clearCookie('refresh_token');
+}
+
+function revokeRefreshToken(jti: string): void {
+  refreshTokens.delete(jti);
+}
+
+async function verifyToken(token: string): Promise<{ sub: string; exp: number; jti: string; type?: string } | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET_KEY, {
       issuer: JWT_ISSUER,
@@ -944,10 +1014,27 @@ async function verifyToken(token: string): Promise<{ sub: string; exp: number; j
       sub: payload.sub,
       exp: payload.exp || 0,
       jti: payload.jti || "",
+      type: payload.type as string || "access",
     };
   } catch {
     return null;
   }
+}
+
+// Step 1.4: Extract token from cookies or Authorization header (for backward compatibility during migration)
+function extractToken(req: express.Request): string | null {
+  // Try cookies first (new way)
+  if (req.cookies?.access_token) {
+    return req.cookies.access_token;
+  }
+  
+  // Fall back to Authorization header (old way - will be removed after migration)
+  const header = req.header("Authorization");
+  if (header?.startsWith("Bearer ")) {
+    return header.slice(7);
+  }
+  
+  return null;
 }
 
 async function findUserByEmail(email: string) {
@@ -1068,18 +1155,26 @@ function isScanAccessibleToDoctor(authUser: any, scan: any): boolean {
   return false;
 }
 
+// Step 1.4: Updated authentication middleware using cookies
 async function requireAuth(
   req: express.Request,
   res: express.Response,
   next: express.NextFunction,
 ) {
-  const header = req.header("Authorization");
-  const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
+  const token = extractToken(req);
   const payload = token ? await verifyToken(token) : null;
-  if (!payload)
+  
+  if (!payload) {
+    clearAuthCookies(res); // Clear any stale cookies
     return res.status(401).json({ error: "يجب تسجيل الدخول أولاً." });
+  }
+  
   const user = await findUserById(payload.sub);
-  if (!user) return res.status(401).json({ error: "الجلسة غير صالحة." });
+  if (!user) {
+    clearAuthCookies(res);
+    return res.status(401).json({ error: "الجلسة غير صالحة." });
+  }
+  
   (req as express.Request & { authUser?: any }).authUser = user;
   next();
 }
@@ -1275,7 +1370,14 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
     }
     
     await createAuditLog(req, user, "login", "user", user.id);
-    res.json({ token: await signToken(user.id), user: publicUser(user) });
+    
+    // Step 1.4: Set httpOnly cookies instead of returning token
+    const accessToken = await signAccessToken(user.id);
+    const refreshToken = await signRefreshToken(user.id);
+    setAuthCookies(res, accessToken, refreshToken);
+    
+    // Return user data only (no token in response body)
+    res.json({ user: publicUser(user) });
   } catch (error) {
     console.error("Login failed:", error);
     res.status(500).json({ error: "تعذر تسجيل الدخول حالياً." });
@@ -1285,6 +1387,68 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
 app.get("/api/auth/me", requireAuth as any, async (req, res) => {
   const authUser = (req as express.Request & { authUser?: any }).authUser;
   res.json(publicUser(authUser));
+});
+
+// Step 1.4: Logout endpoint - clears cookies and revokes refresh token
+app.post("/api/auth/logout", requireAuth as any, async (req, res) => {
+  try {
+    // Revoke refresh token if present
+    if (req.cookies?.refresh_token) {
+      const payload = await verifyToken(req.cookies.refresh_token);
+      if (payload?.jti) {
+        revokeRefreshToken(payload.jti);
+      }
+    }
+    
+    clearAuthCookies(res);
+    res.json({ message: "تم تسجيل الخروج بنجاح" });
+  } catch (error) {
+    clearAuthCookies(res);
+    res.status(500).json({ error: "حدث خطأ أثناء تسجيل الخروج" });
+  }
+});
+
+// Step 1.4: Refresh token endpoint - issues new access token
+app.post("/api/auth/refresh", async (req, res) => {
+  try {
+    const refreshToken = req.cookies?.refresh_token;
+    if (!refreshToken) {
+      return res.status(401).json({ error: "لا يوجد refresh token" });
+    }
+    
+    const payload = await verifyToken(refreshToken);
+    if (!payload || payload.type !== "refresh") {
+      clearAuthCookies(res);
+      return res.status(401).json({ error: "Refresh token غير صالح" });
+    }
+    
+    // Check if token is still valid (not revoked)
+    const tokenData = refreshTokens.get(payload.jti);
+    if (!tokenData || tokenData.userId !== payload.sub || Date.now() > tokenData.expiresAt) {
+      clearAuthCookies(res);
+      return res.status(401).json({ error: "Refresh token منتهي الصلاحية" });
+    }
+    
+    const user = await findUserById(payload.sub);
+    if (!user) {
+      clearAuthCookies(res);
+      return res.status(401).json({ error: "المستخدم غير موجود" });
+    }
+    
+    // Issue new access token
+    const newAccessToken = await signAccessToken(user.id);
+    
+    // Optionally rotate refresh token (best practice)
+    revokeRefreshToken(payload.jti);
+    const newRefreshToken = await signRefreshToken(user.id);
+    
+    setAuthCookies(res, newAccessToken, newRefreshToken);
+    res.json({ user: publicUser(user) });
+  } catch (error) {
+    console.error("Token refresh failed:", error);
+    clearAuthCookies(res);
+    res.status(401).json({ error: "فشل تحديث الجلسة" });
+  }
 });
 
 // T2.9: Config endpoint for client-side feature flags
@@ -1376,9 +1540,15 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
       persistJson(usersFile, users);
     }
     await createAuditLog(req, newUser, "register", "user", newUser.id);
+    
+    // Step 1.4: Set httpOnly cookies for new user
+    const accessToken = await signAccessToken(newUser.id);
+    const refreshToken = await signRefreshToken(newUser.id);
+    setAuthCookies(res, accessToken, refreshToken);
+    
     res
       .status(201)
-      .json({ token: await signToken(newUser.id), user: publicUser(newUser) });
+      .json({ user: publicUser(newUser) });
   } catch (error) {
     console.error("Registration failed:", error);
     res.status(500).json({ error: "تعذر إنشاء الحساب حالياً." });
@@ -1408,7 +1578,13 @@ if (ENABLE_DEMO) {
       }
 
       await createAuditLog(req, demoUser, "demo_login", "user", demoUser.id);
-      res.json({ token: await signToken(demoUser.id), user: publicUser(demoUser) });
+      
+      // Step 1.4: Set httpOnly cookies for demo login
+      const accessToken = await signAccessToken(demoUser.id);
+      const refreshToken = await signRefreshToken(demoUser.id);
+      setAuthCookies(res, accessToken, refreshToken);
+      
+      res.json({ user: publicUser(demoUser) });
     } catch (error) {
       console.error("Demo login audit failed:", error);
       res.status(500).json({ error: "تعذر تسجيل الدخول التجريبي حالياً." });
