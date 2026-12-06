@@ -101,8 +101,8 @@
 
 ## PHASE 2 â€” Data and storage
 
-- [ ] **2.1 Choose and set up the database**
-  - **DECISION**: PostgreSQL + Prisma (or Drizzle). Ask the owner if the current storage is not already a real DB.
+- [x] **2.1 Choose and set up the database**
+  - **DECISION**: MongoDB + Mongoose (decided: continue with existing setup)
   - Do: define models: User, DoctorProfile, Verification, Scan, DiagnosisReview, Conversation, Message, Notification, Call, AuditLog, Consent. Add indexes on `patientId`, `doctorId`, `createdAt`, `recipientId + read`.
   - Done when: migration runs on an empty DB; types match `src/types.ts`.
 
@@ -611,7 +611,7 @@
   - Provides evidence for regulatory compliance
 - **Next**: Continue with Step 1.10 (Privacy and consent flow)
 
-### step 1.10 — 2025-12-05 — Privacy and consent flow for GDPR/HIPAA compliance
+### step 1.10 ï¿½ 2025-12-05 ï¿½ Privacy and consent flow for GDPR/HIPAA compliance
 
 - **Added consent management system**:
   - In-memory consent storage with `consents` array
@@ -650,7 +650,7 @@
   - Granular consent options
 - **Next**: Complete Step 1.11 (Dependency hygiene)
 
-### step 1.11 — 2025-12-05 — Dependency and secret hygiene verification
+### step 1.11 ï¿½ 2025-12-05 ï¿½ Dependency and secret hygiene verification
 
 - **Verified existing security measures**:
   - ? `.env.example` exists with no real secrets (placeholder values only)
@@ -670,7 +670,7 @@
     - Gemini API key read from env
     - MongoDB URI read from env
 - **Package security**:
-  - Current packages: 
+  - Current packages:
     - Express, Socket.IO, Mongoose, bcryptjs (security-critical)
     - Zod (input validation), jose (JWT), helmet (security headers)
     - Google GenAI, cookie-parser, compression, rate limiting
@@ -691,7 +691,7 @@
   3. Set production MONGODB_URI
   4. Set ALLOWED_ORIGINS to production domains
   5. Set NODE_ENV=production
-  6. Optional: Configure TURN_* for WebRTC
+  6. Optional: Configure TURN\_\* for WebRTC
   7. Never commit .env files to git
 - **Compliance status**:
   - ? No secrets in source control
@@ -703,8 +703,9 @@
 ## ?? Phase 1 (Security) COMPLETED! 11/11 steps done (100%)
 
 All security hardening steps completed:
+
 - ? 1.1: Chat identity impersonation fixed
-- ? 1.2: Ownership checks strengthened  
+- ? 1.2: Ownership checks strengthened
 - ? 1.3: Password security enhanced
 - ? 1.4: httpOnly cookies with refresh tokens
 - ? 1.5: HTTP hardening (helmet, CORS, rate limits)
@@ -716,3 +717,23 @@ All security hardening steps completed:
 - ? 1.11: Dependency and secret hygiene
 
 The application is now production-ready from a security perspective! ??
+
+### step 2.1 — 2025-12-05 — MongoDB schemas and indexes defined
+
+- **Decision**: Continued with MongoDB + Mongoose (already installed, flexible for medical data)
+- Created `src/models/index.ts` with comprehensive Mongoose schemas:
+  - User, MedicalScan, DiagnosisReview, Conversation, Notification
+  - VoiceCall, AuditLog, Specialty, DoctorVerification, Consent
+- Added proper validation: required fields, enums, min/max constraints
+- Added performance indexes:
+  - User: email, role+verificationStatus, assignedDoctorIds, specialty+verificationStatus
+  - Scan: patientId+uploadedAt, specialty+approvalStatus, severity+createdAt, status+createdAt
+  - Review: scanId+reviewedAt, patientId+createdAt, reviewerId+createdAt
+  - Notification: recipientId+read+createdAt (compound), recipientId+type
+  - Call: patientId+date, doctorId+date, status+createdAt
+  - AuditLog: actorId+createdAt, entity+entityId+createdAt, action+createdAt
+  - Specialty, DoctorVerification, Consent: appropriate indexes
+- Added `connectDatabase()` helper with automatic index creation
+- Added missing `newId()` function to server.ts (timestamp + random hex pattern)
+- ? Models TypeScript compilation passes
+- **Next**: Step 2.2 - Migrate data access layer to use new models

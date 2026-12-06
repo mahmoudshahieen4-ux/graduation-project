@@ -97,6 +97,16 @@ if (
 }
 
 // ==========================================
+// ID Generation Utility
+// ==========================================
+
+function newId(prefix: string): string {
+  const timestamp = Date.now();
+  const random = crypto.randomBytes(4).toString("hex");
+  return `${prefix}-${timestamp}-${random}`;
+}
+
+// ==========================================
 // MongoDB Connection
 // ==========================================
 
