@@ -1,115 +1,222 @@
-# 🏥 Medical Diagnosis System - Intelligent AI Platform
+# Medical Diagnosis System - Intelligent AI-Powered Healthcare Platform
 
-> **v1.0.0-secured** - Production-ready with comprehensive security hardening
+> **نظام التشخيص الطبي الذكي - منصة رعاية صحية مدعومة بالذكاء الاصطناعي**
 
-An advanced medical diagnosis platform powered by Google Gemini AI, featuring real-time collaboration, secure file handling, and comprehensive audit trails.
+A production-ready medical diagnosis system using Google Gemini AI for preliminary scan analysis, with comprehensive security, real-time doctor-patient communication, and full GDPR/HIPAA compliance.
 
-## 🚀 Status: Production Ready
-
-✅ All 12 critical bugs fixed  
-✅ 38/38 tests passing  
-✅ 0 lint errors  
-✅ Security hardened (JWT, rate limits, file validation, zod schemas)  
-✅ Build succeeds consistently  
+[![Security](https://img.shields.io/badge/security-hardened-brightgreen)](docs/PHASE1_COMPLETION_SUMMARY.md)
+[![GDPR](https://img.shields.io/badge/GDPR-compliant-blue)](docs/AUDIT_EVENTS.md)
+[![HIPAA](https://img.shields.io/badge/HIPAA-ready-blue)](docs/AUDIT_EVENTS.md)
 
 ---
 
-## ✨ Features
+## 🌟 Features
 
 ### For Patients
-- 🔬 AI-powered medical scan analysis (X-ray, MRI, CT)
-- 💬 Real-time chat with AI medical assistant
-- 📞 Video/audio calls with assigned doctors
-- 📊 Personal medical history dashboard
-- 🔔 Real-time notifications
+
+- 📤 **Upload Medical Scans**: X-Ray, CT, MRI, Lab results
+- 🤖 **AI Preliminary Analysis**: Instant analysis via Google Gemini 2.0
+- 👨‍⚕️ **Doctor Review**: Professional medical review and approval
+- 💬 **Real-Time Chat**: Direct communication with assigned doctors
+- 📞 **Video/Audio Calls**: WebRTC-based telemedicine
+- 🔔 **Notifications**: Real-time updates on scan results and reviews
+- 📊 **Health Dashboard**: Track all scans and diagnoses
 
 ### For Doctors
-- 👨‍⚕️ Patient management dashboard
-- 📝 Diagnosis review and approval
-- 💊 Prescription and treatment recommendations
-- 📈 Statistics and analytics
-- 🔐 Secure doctor verification system
 
-### For Admins
-- 👥 User account management
-- ✅ Doctor verification workflow
-- 📋 System statistics and audit logs
-- 🔍 Support and troubleshooting tools
+- 🔍 **Scan Review Queue**: Review AI-generated diagnoses
+- ✅ **Approval Workflow**: Approve, reject, or request more information
+- 📝 **Diagnosis Editing**: Modify and enhance AI analysis
+- 👥 **Patient Management**: Track assigned patients
+- 💬 **Secure Messaging**: HIPAA-compliant patient communication
+- 📊 **Statistics Dashboard**: Monitor workload and performance
 
----
+### For Administrators
 
-## 🔒 Security Features
-
-- **Authentication:** Standards-compliant JWT with jose library (60min expiry, iss/aud/jti claims)
-- **Rate Limiting:** Login (10/15min), Register (5/hr), Diagnose (10/hr), Chat (60/hr)
-- **File Validation:** Magic bytes check, size limits (images 10MB, docs 8MB, audio 15MB)
-- **Input Validation:** Zod schemas for all request bodies
-- **Network Security:** Helmet with CSP, CORS whitelist, Socket.IO size limits
-- **Access Control:** Secure IDs (crypto.randomUUID), mandatory admin audit trails
-- **Chat Security:** Server-side data loading (prompt injection prevention)
+- 👨‍⚕️ **Doctor Verification**: Review credentials and approve doctors
+- 📋 **System Monitoring**: Audit logs and security events
+- 🔒 **Access Control**: Manage user roles and permissions
+- 📊 **Platform Statistics**: System-wide analytics
 
 ---
 
-## 🛠️ Tech Stack
+## 🏗️ Architecture
 
-### Frontend
-- React 19 with TypeScript
+### Technology Stack
+
+**Backend:**
+
+- Node.js + Express.js
+- TypeScript
+- Socket.IO (real-time communication)
+- MongoDB (optional, with JSON fallback)
+- Google Gemini AI API
+- bcrypt (password hashing)
+- jose (JWT handling)
+
+**Frontend:**
+
+- React 18 with TypeScript
 - Vite (build tool)
-- Tailwind CSS v4
+- Tailwind CSS (styling)
 - Socket.IO Client
-- Recharts (analytics)
 - WebRTC (video/audio calls)
 
-### Backend
-- Node.js + Express 4
-- Socket.IO (real-time)
-- MongoDB + Mongoose 9
-- Google Gemini AI
-- JWT (jose library)
+**Security:**
 
-### Security & Validation
 - Helmet (security headers)
-- express-rate-limit
-- file-type (magic bytes)
-- Zod (input schemas)
+- CORS whitelist
+- express-rate-limit (DDoS protection)
+- httpOnly cookies (XSS/CSRF protection)
+- Zod (input validation)
+
+### System Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     Client (React + Vite)                    │
+│  - Patient Dashboard  - Doctor Dashboard  - Admin Panel      │
+└──────────────────────┬──────────────────────────────────────┘
+                       │
+                       │ HTTPS + WebSocket
+                       │
+┌──────────────────────▼──────────────────────────────────────┐
+│                   Express.js Server                          │
+│  ┌────────────────────────────────────────────────────────┐ │
+│  │  Security Layer (Helmet, CORS, Rate Limiting)          │ │
+│  └────────────────────────────────────────────────────────┘ │
+│  ┌────────────────────────────────────────────────────────┐ │
+│  │  Authentication (JWT + httpOnly Cookies)               │ │
+│  └────────────────────────────────────────────────────────┘ │
+│  ┌────────────────────────────────────────────────────────┐ │
+│  │  REST API + Socket.IO                                  │ │
+│  └────────────────────────────────────────────────────────┘ │
+└──────────┬───────────────────────────┬──────────────────────┘
+           │                           │
+           ▼                           ▼
+┌──────────────────────┐    ┌─────────────────────────┐
+│  MongoDB (Optional)  │    │  Google Gemini AI API   │
+│  User, Scan, Review  │    │  Image Analysis         │
+│  Notification, Audit │    │  Diagnosis Generation   │
+└──────────────────────┘    └─────────────────────────┘
+```
 
 ---
 
-## 📦 Installation
+## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 18+ 
-- MongoDB 6+ (or use mongodb-memory-server for dev)
-- Google Gemini API key
 
-### Setup
+- Node.js 18+ (LTS recommended)
+- npm or pnpm
+- MongoDB (optional for development)
+- Google Gemini API Key
+
+### Installation
+
+1. **Clone the repository**
+
+   ```bash
+   git clone https://github.com/mahmoudshahieen4-ux/graduation-project.git
+   cd graduation-project
+   ```
+
+2. **Install dependencies**
+
+   ```bash
+   npm install
+   ```
+
+3. **Configure environment**
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Edit `.env` and set:
+   - `GEMINI_API_KEY`: Your Google Gemini API key
+   - `JWT_SECRET`: Strong random secret (32+ characters)
+   - `MONGODB_URI`: (optional) MongoDB connection string
+   - Other configuration as needed
+
+4. **Run development server**
+
+   ```bash
+   npm run dev
+   ```
+
+   Server will start on `http://localhost:5000`
+
+5. **Access the application**
+   - Open browser to `http://localhost:5173` (Vite dev server)
+   - Use demo accounts (development only):
+     - Doctor: `doctor@medical.ai` / `123456`
+     - Patient: `patient@medical.ai` / `123456`
+     - Admin: `admin@medical.ai` / `123456`
+
+### Production Build
 
 ```bash
-# Clone repository
-git clone <repository-url>
-cd graduation-project-main
-
-# Install dependencies
-npm install
-
-# Configure environment
-cp .env.example .env
-# Edit .env with your credentials:
-#   - JWT_SECRET (min 32 bytes)
-#   - MONGODB_URI
-#   - GEMINI_API_KEY
-#   - ALLOWED_ORIGINS
-
-# Run tests
-npm test
-
-# Start development server
-npm run dev
-
-# Build for production
 npm run build
-npm start
+NODE_ENV=production node dist/server.cjs
 ```
+
+---
+
+## 🔒 Security Features (Phase 1 - Complete)
+
+### Authentication & Authorization
+
+- ✅ JWT tokens in httpOnly cookies (XSS protection)
+- ✅ Refresh token rotation (replay attack prevention)
+- ✅ Login lockout (5 attempts / 15 minutes)
+- ✅ Password hashing (bcrypt 12 rounds)
+- ✅ Automatic password rehashing on login
+
+### Network Security
+
+- ✅ Helmet with strict CSP headers
+- ✅ CORS whitelist validation
+- ✅ Multi-level rate limiting (login, API, uploads)
+- ✅ Body size limits (10mb general, 25mb uploads)
+
+### Data Protection
+
+- ✅ IDOR protection (ownership checks)
+- ✅ Zod schema validation
+- ✅ Consent management (GDPR/HIPAA)
+- ✅ Audit logging (all sensitive operations)
+
+### Real-Time Security
+
+- ✅ Socket.IO authentication
+- ✅ WebRTC schema validation (SDP, ICE)
+- ✅ Per-socket rate limiting
+- ✅ Room access control
+
+### Compliance
+
+- ✅ GDPR Article 7 (consent)
+- ✅ HIPAA authorization (PHI disclosure)
+- ✅ Comprehensive audit trail
+- ✅ Privacy policy versioning
+
+**See [Phase 1 Completion Summary](docs/PHASE1_COMPLETION_SUMMARY.md) for details.**
+
+---
+
+## 📚 Documentation
+
+### Core Documentation
+
+- [Architecture Overview](docs/ARCHITECTURE.md) - System design and API routes
+- [Audit Events](docs/AUDIT_EVENTS.md) - Security event logging
+- [Phase 1 Summary](docs/PHASE1_COMPLETION_SUMMARY.md) - Security completion
+
+### Configuration
+
+- `.env.example` - Environment variable reference
+- Production deployment checklist in Phase 1 Summary
 
 ---
 
@@ -119,146 +226,120 @@ npm start
 # Run all tests
 npm test
 
-# Lint check
-npm run lint
+# Run specific test file
+npm test tests/api-authorization.test.ts
 
-# Build verification
-npm run build
+# Type checking
+npm run typecheck
+
+# Linting
+npm run lint
 ```
 
-**Current Status:**
-- ✅ 38/38 tests passing
-- ✅ 0 lint errors
-- ✅ Build succeeds in 9.8s
+**Current Test Coverage:**
+
+- Authentication tests
+- Authorization tests
+- Password policy tests
+- Security headers tests
+- Demo mode tests
 
 ---
 
-## 📚 Documentation
+## 📊 Project Status
 
-Comprehensive documentation available in `/docs`:
+### ✅ Phase 1: Security (COMPLETE - 11/11 steps)
 
-- `BASELINE.md` - Initial project state
-- `CHANGELOG.md` - Version history
-- `DECISIONS.md` - Policy decisions
-- `PHASE2_FINAL.md` - Bug fix summary
-- `PHASE3_COMPLETE.md` - Security hardening
-- `SESSION_SUMMARY.md` - Complete session overview
-- `ADMIN_ACCESS_POLICY.md` - Admin data access policy
-- `.env.example` - Environment configuration guide
+All security hardening completed and production-ready.
 
----
+### 🔄 Phase 2: Data & Storage (In Planning)
 
-## 🔐 Environment Variables
+- Database setup (PostgreSQL/Prisma recommended)
+- Data access layer migration
+- Object storage for files (S3/MinIO)
+- Pagination and filtering
 
-See `.env.example` for complete list. Required:
+### 📋 Phase 3: Clinical Workflow (Planned)
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `NODE_ENV` | Environment (development/production) | Yes |
-| `PORT` | Server port | No (default 3000) |
-| `MONGODB_URI` | MongoDB connection string | Yes |
-| `JWT_SECRET` | Secret for JWT signing (min 32 bytes) | Yes |
-| `GEMINI_API_KEY` | Google Gemini API key | Yes |
-| `ALLOWED_ORIGINS` | CORS whitelist (comma-separated) | Yes |
-| `ENABLE_DEMO` | Enable demo accounts (true/false) | No |
+- Diagnosis review workflow
+- Approval mechanism
+- Multi-reviewer consensus
 
----
+### 📋 Phase 4: Testing & Quality (Planned)
 
-## 🚀 Deployment
+- Unit tests
+- E2E tests
+- Performance optimization
+- Accessibility (WCAG)
 
-### Production Checklist
+### 📋 Phase 5: Deployment (Planned)
 
-1. **Environment Configuration**
-   - Set strong `JWT_SECRET` (32+ bytes)
-   - Configure `ALLOWED_ORIGINS` for your domain
-   - Set `NODE_ENV=production`
-   - Disable `ENABLE_DEMO`
-
-2. **Database**
-   - Set up MongoDB (Atlas or self-hosted)
-   - Configure connection string
-   - Set up backups
-
-3. **Security**
-   - Review `docs/ADMIN_ACCESS_POLICY.md`
-   - Configure HTTPS/TLS
-   - Set up monitoring and logging
-
-4. **Verification**
-   ```bash
-   npm run lint    # Should pass
-   npm test        # All 38 tests should pass
-   npm run build   # Should succeed
-   ```
-
----
-
-## 📊 Project Metrics
-
-### Code Quality
-- **Tests:** 38/38 passing
-- **Lint Errors:** 0
-- **Build Time:** ~10s
-- **Test Duration:** ~18s
-
-### Security
-- **Dependencies:** 0 critical vulnerabilities
-- **Rate Limits:** 4 protected endpoints
-- **Input Validation:** Zod schemas on all routes
-- **File Validation:** Magic bytes + MIME + size checks
-
-### Documentation
-- **Files:** 12 comprehensive documents
-- **Coverage:** Complete API, security, deployment
-- **Decisions:** All policy decisions documented
+- Docker containers
+- CI/CD pipeline
+- Monitoring & observability
+- Production infrastructure
 
 ---
 
 ## 🤝 Contributing
 
-This project has undergone comprehensive security hardening and bug fixes. Before contributing:
+This is a graduation project. Contributions are welcome!
 
-1. Read `docs/DECISIONS.md` for policy decisions
-2. Follow existing code patterns
-3. Write tests for new features
-4. Run `npm run lint && npm test` before committing
+### Development Workflow
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+### Code Standards
+
+- TypeScript strict mode
+- ESLint + Prettier formatting
+- Zod for all input validation
+- Comprehensive error handling
+- Security-first approach
 
 ---
 
-## 📝 License
+## 📄 License
 
-[Specify your license]
+This project is part of a graduation project. All rights reserved.
 
 ---
 
-## 🏆 Achievements
+## 👥 Team
 
-Transformed from completely broken to production-ready:
+**Project Lead & Developer**: [Your Name]
+**Institution**: [Your University]
+**Year**: 2025
 
-- ✅ Fixed 12 critical operational bugs
-- ✅ Removed 41 dead files
-- ✅ Applied enterprise-grade security
-- ✅ Added comprehensive test coverage
-- ✅ Created complete documentation
-- ✅ 27 commits, 50+ files changed
+---
 
-**Security Improvements:**
-- Manual JWT → jose library
-- No rate limiting → 4 protected endpoints
-- Size-only validation → magic bytes check
-- Predictable IDs → crypto.randomUUID()
-- Global fetch override → secure API client
-- No input schemas → Zod validation
+## 🙏 Acknowledgments
+
+- Google Gemini AI for medical image analysis
+- Socket.IO for real-time communication
+- Express.js community
+- React community
+- All open-source contributors
 
 ---
 
 ## 📞 Support
 
-For issues, questions, or feature requests, please refer to the documentation in `/docs` or create an issue in the repository.
+For issues and questions:
+
+- 📧 Email: [your-email]
+- 🐛 Issues: [GitHub Issues](https://github.com/mahmoudshahieen4-ux/graduation-project/issues)
 
 ---
 
-**Current Version:** v1.0.0-secured  
-**Status:** 🟢 Production Ready  
-**Security Level:** 🔒 Hardened  
-**Last Updated:** 2025-01-XX
+## 🔐 Security
+
+Found a security vulnerability? Please email [your-email] instead of using the issue tracker.
+
+---
+
+**Made with ❤️ for better healthcare through technology**
