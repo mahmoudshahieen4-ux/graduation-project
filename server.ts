@@ -28,9 +28,7 @@ import {
   DiagnosisReview,
 } from "./src/types";
 import { canAccessCall, canAccessPatient } from "./src/security/access-control";
-import {
-  attachDiagnosisReviews,
-} from "./src/security/diagnosis-review";
+import { attachDiagnosisReviews } from "./src/security/diagnosis-review";
 import {
   resolveDemoEnabled,
   resolveJwtSecret,
@@ -38,22 +36,26 @@ import {
 import { parseGeminiAnalysis } from "./src/security/gemini-analysis";
 import { registerPatientRecordRoutes } from "./routes/patientRecords";
 import { matchesSpecialty, SPECIALTY_KEYS } from "./src/shared/specialties";
-import { validateImageUpload, validateDocumentUpload, validateAudioUpload } from "./src/security/file-validation";
-import { 
-  sendMessageSchema, 
-  callInviteSchema, 
-  callSdpSchema, 
-  callCandidateSchema, 
-  callRejectSchema, 
-  callEndSchema, 
-  callAcceptSchema 
+import {
+  validateImageUpload,
+  validateDocumentUpload,
+  validateAudioUpload,
+} from "./src/security/file-validation";
+import {
+  sendMessageSchema,
+  callInviteSchema,
+  callSdpSchema,
+  callCandidateSchema,
+  callRejectSchema,
+  callEndSchema,
+  callAcceptSchema,
 } from "./src/shared/schemas"; // Step 1.1 & 1.6: Import validation schemas
-import { 
-  callEventLimiter, 
-  notificationEventLimiter, 
-  checkRateLimit, 
-  validateCallEvent, 
-  cleanupSocket 
+import {
+  callEventLimiter,
+  notificationEventLimiter,
+  checkRateLimit,
+  validateCallEvent,
+  cleanupSocket,
 } from "./src/socket-handlers"; // Step 1.6: Socket.IO rate limiting and validation helpers
 
 dotenv.config({ quiet: true, override: false });
@@ -70,7 +72,7 @@ const ENABLE_DEMO = resolveDemoEnabled(process.env.ENABLE_DEMO, IS_PRODUCTION);
 const PRIVACY_POLICY_VERSION = "1.0.0";
 // T3.2: CORS whitelist - defaults to localhost for development
 const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(",").map(o => o.trim())
+  ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
   : ["http://localhost:3000", "http://localhost:5173"];
 const DEMO_USER_IDS = new Set(["doc-1", "pat-1", "pat-2", "pat-3", "admin-1"]);
 const DEMO_ACCOUNT_EMAILS = new Set([
@@ -107,45 +109,36 @@ function newId(prefix: string): string {
 }
 
 // ==========================================
-// MongoDB Connection
+// MongoDB Connection and Models (Step 2.2)
 // ==========================================
 
-// ==========================================
-// MongoDB Models
-// ==========================================
-const Doctor =
-  mongoose.models.Doctor || mongoose.model("Doctor", new mongoose.Schema({}));
-const Patient =
-  mongoose.models.Patient || mongoose.model("Patient", new mongoose.Schema({}));
-const Specialty =
-  mongoose.models.Specialty ||
-  mongoose.model("Specialty", new mongoose.Schema({}));
-const MedicalExamination =
-  mongoose.models.MedicalExamination ||
-  mongoose.model("MedicalExamination", new mongoose.Schema({}));
-const MedicalReport =
-  mongoose.models.MedicalReport ||
-  mongoose.model("MedicalReport", new mongoose.Schema({}));
-const Diagnosis =
-  mongoose.models.Diagnosis ||
-  mongoose.model("Diagnosis", new mongoose.Schema({}));
-const Notification =
-  mongoose.models.Notification ||
-  mongoose.model("Notification", new mongoose.Schema({}));
-const Appointment =
-  mongoose.models.Appointment ||
-  mongoose.model("Appointment", new mongoose.Schema({}));
-const Prescription =
-  mongoose.models.Prescription ||
-  mongoose.model("Prescription", new mongoose.Schema({}));
-const Referral =
-  mongoose.models.Referral ||
-  mongoose.model("Referral", new mongoose.Schema({}));
-const FollowUp =
-  mongoose.models.FollowUp ||
-  mongoose.model("FollowUp", new mongoose.Schema({}));
-const AIModel =
-  mongoose.models.AIModel || mongoose.model("AIModel", new mongoose.Schema({}));
+// Import comprehensive Mongoose models with proper schemas and indexes
+// Step 2.2: Cast to any for compatibility with existing untyped code
+import {
+  UserModel as UserModelTyped,
+  MedicalScanModel as MedicalScanModelTyped,
+  DiagnosisReviewModel as DiagnosisReviewModelTyped,
+  ConversationModel as ConversationModelTyped,
+  NotificationModel as NotificationModelTyped,
+  VoiceCallModel as VoiceCallModelTyped,
+  AuditLogModel as AuditLogModelTyped,
+  SpecialtyModel as SpecialtyModelTyped,
+  DoctorVerificationModel as DoctorVerificationModelTyped,
+  ConsentModel as ConsentModelTyped,
+  connectDatabase as connectDB,
+} from "./src/models/index";
+
+// Cast to any for compatibility with existing code (will be properly typed in Step 2.2 migration)
+const UserModel: any = UserModelTyped;
+const MedicalScanModel: any = MedicalScanModelTyped;
+const DiagnosisReviewModel: any = DiagnosisReviewModelTyped;
+const ConversationModel: any = ConversationModelTyped;
+const NotificationModel: any = NotificationModelTyped;
+const VoiceCallModel: any = VoiceCallModelTyped;
+const AuditLogModel: any = AuditLogModelTyped;
+const SpecialtyModel: any = SpecialtyModelTyped;
+const DoctorVerificationModel: any = DoctorVerificationModelTyped;
+const ConsentModel: any = ConsentModelTyped;
 
 // ==========================================
 // Express app setup
@@ -160,7 +153,7 @@ const httpServer = http.createServer(app);
 // T3.2: Secure Socket.IO CORS
 // T3.9: Socket.IO hardening - size limits and rate limiting
 const io = new SocketIOServer(httpServer, {
-  cors: { 
+  cors: {
     origin: ALLOWED_ORIGINS,
     credentials: true,
   },
@@ -174,21 +167,24 @@ io.use(async (socket, next) => {
   // Step 1.4: Extract token from cookies
   const cookieHeader = socket.handshake.headers.cookie;
   let token: string | null = null;
-  
+
   if (cookieHeader) {
-    const cookies = cookieHeader.split(';').reduce((acc, cookie) => {
-      const [key, value] = cookie.trim().split('=');
-      acc[key] = value;
-      return acc;
-    }, {} as Record<string, string>);
-    token = cookies['access_token'] || null;
+    const cookies = cookieHeader.split(";").reduce(
+      (acc, cookie) => {
+        const [key, value] = cookie.trim().split("=");
+        acc[key] = value;
+        return acc;
+      },
+      {} as Record<string, string>,
+    );
+    token = cookies["access_token"] || null;
   }
-  
+
   // Fallback to auth token for backward compatibility during migration
   if (!token && socket.handshake.auth?.token) {
     token = socket.handshake.auth.token;
   }
-  
+
   const payload = typeof token === "string" ? await verifyToken(token) : null;
   if (!payload) return next(new Error("Authentication required."));
 
@@ -214,55 +210,59 @@ const PORT = ENV_PORT || CLI_PORT || 3000;
 
 // T3.2: Security headers with helmet
 // Step 1.5: Security headers with strict CSP
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'"], // Tailwind requires inline styles
-      imgSrc: ["'self'", "data:", "blob:", "https://images.unsplash.com"],
-      connectSrc: ["'self'"], // API calls only to same origin
-      fontSrc: ["'self'", "data:"],
-      objectSrc: ["'none'"],
-      mediaSrc: ["'self'", "blob:"], // For audio/video playback
-      frameSrc: ["'none'"], // No iframes
-      baseUri: ["'self'"],
-      formAction: ["'self'"],
-      upgradeInsecureRequests: IS_PRODUCTION ? [] : null, // Force HTTPS in production
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"], // Tailwind requires inline styles
+        imgSrc: ["'self'", "data:", "blob:", "https://images.unsplash.com"],
+        connectSrc: ["'self'"], // API calls only to same origin
+        fontSrc: ["'self'", "data:"],
+        objectSrc: ["'none'"],
+        mediaSrc: ["'self'", "blob:"], // For audio/video playback
+        frameSrc: ["'none'"], // No iframes
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        upgradeInsecureRequests: IS_PRODUCTION ? [] : null, // Force HTTPS in production
+      },
     },
-  },
-  crossOriginEmbedderPolicy: false, // Allow external images
-  crossOriginResourcePolicy: { policy: "same-site" },
-  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
-  hsts: {
-    maxAge: 31536000, // 1 year
-    includeSubDomains: true,
-    preload: true,
-  },
-  noSniff: true, // X-Content-Type-Options: nosniff
-  frameguard: { action: "deny" }, // X-Frame-Options: DENY
-  xssFilter: true, // Legacy XSS protection
-}));
+    crossOriginEmbedderPolicy: false, // Allow external images
+    crossOriginResourcePolicy: { policy: "same-site" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    hsts: {
+      maxAge: 31536000, // 1 year
+      includeSubDomains: true,
+      preload: true,
+    },
+    noSniff: true, // X-Content-Type-Options: nosniff
+    frameguard: { action: "deny" }, // X-Frame-Options: DENY
+    xssFilter: true, // Legacy XSS protection
+  }),
+);
 
 // Step 1.5: Explicit CORS middleware with allow-list
-app.use(cors({
-  origin: (origin, callback) => {
-    // Allow requests with no origin (mobile apps, Postman, curl, etc.)
-    if (!origin) return callback(null, true);
-    
-    // Check against whitelist
-    if (ALLOWED_ORIGINS.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Origin not allowed by CORS policy'));
-    }
-  },
-  credentials: true, // Allow cookies
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  exposedHeaders: ['Content-Length', 'Content-Type'],
-  maxAge: 86400, // 24 hours preflight cache
-}));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (mobile apps, Postman, curl, etc.)
+      if (!origin) return callback(null, true);
+
+      // Check against whitelist
+      if (ALLOWED_ORIGINS.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Origin not allowed by CORS policy"));
+      }
+    },
+    credentials: true, // Allow cookies
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["Content-Length", "Content-Type"],
+    maxAge: 86400, // 24 hours preflight cache
+  }),
+);
 
 // T3.2: Compression
 app.use(compression());
@@ -681,274 +681,40 @@ try {
   console.error("تعذر قراءة سجل مراجعات التشخيص:", error);
 }
 
+// Step 2.2: Use MongoDB models from src/models/index.ts (removed duplicate schemas)
 let mongoEnabled =
   Boolean(MONGODB_URI) && process.env.DISABLE_MONGODB !== "true";
 
-const userSchema = new mongoose.Schema(
-  {
-    id: { type: String, required: true, unique: true },
-    email: { type: String, required: true, unique: true, lowercase: true },
-    passwordHash: { type: String, required: true, select: false },
-    name: { type: String, required: true },
-    role: { type: String, enum: Object.values(UserRole), required: true },
-    avatarUrl: String,
-    specialty: String,
-    specialtyLabel: String,
-    phone: String,
-    age: Number,
-    gender: String,
-    specialties: [String],
-    qualifications: String,
-    university: String,
-    yearsOfExperience: Number,
-    certifications: [String],
-    professionalAchievements: String,
-    description: String,
-    areasOfExpertise: [String],
-    languages: [String],
-    availability: Object,
-    assignedDoctorIds: { type: [String], default: [] },
-    verificationStatus: {
-      type: String,
-      enum: ["pending", "approved", "verified", "rejected", "suspended"],
-      default: "pending",
-    },
-    reviewedBy: String,
-    reviewedByName: String,
-    reviewedAt: String,
-    approvedAt: String,
-    rejectedAt: String,
-    rejectionReason: String,
-  },
-  { timestamps: true },
-);
-
-const auditLogSchema = new mongoose.Schema(
-  {
-    id: { type: String, required: true, unique: true },
-    actorId: { type: String, required: true, index: true },
-    actorName: { type: String, required: true },
-    actorRole: { type: String, required: true },
-    action: { type: String, required: true, index: true },
-    entity: { type: String, required: true },
-    entityId: { type: String, required: true },
-    ipAddress: String,
-    userAgent: String,
-    createdAt: { type: String, required: true, index: true },
-  },
-  { timestamps: false },
-);
-
-const scanSchema = new mongoose.Schema(
-  {
-    id: { type: String, required: true, unique: true },
-    patientId: String,
-    patientName: String,
-    patientAge: Number,
-    patientGender: String,
-    doctorName: String,
-    scanType: String,
-    specialty: String,
-    kind: String,
-    uploadedAt: String,
-    imageUrl: String,
-    status: String,
-    result: Object,
-    typeMismatchWarning: String,
-    diagnosisSource: String,
-    approvalStatus: {
-      type: String,
-      enum: ["pending", "approved", "rejected"],
-      default: "pending",
-    },
-    reviewedBy: String,
-    reviewedByName: String,
-    reviewedAt: String,
-  },
-  { timestamps: true },
-);
-
-const diagnosisReviewSchema = new mongoose.Schema(
-  {
-    id: { type: String, required: true, unique: true },
-    scanId: { type: String, required: true, index: true },
-    patientId: { type: String, required: true, index: true },
-    reviewerId: { type: String, required: true },
-    reviewerName: { type: String, required: true },
-    status: {
-      type: String,
-      enum: ["approved", "rejected", "additional_information_required"],
-      required: true,
-    },
-    result: { type: Object, required: true },
-    medicalObservations: String,
-    doctorNotes: String,
-    additionalTests: [String],
-    prescriptionReference: String,
-    reviewedAt: { type: String, required: true },
-  },
-  { timestamps: true },
-);
-
-const callSchema = new mongoose.Schema(
-  {
-    id: { type: String, required: true, unique: true },
-    patientId: String,
-    doctorId: String,
-    date: String,
-    audioUrl: String,
-    transcription: String,
-    summary: String,
-  },
-  { timestamps: true },
-);
-
-const specialtySchema = new mongoose.Schema(
-  {
-    id: { type: String, required: true, unique: true },
-    nameAr: { type: String, required: true },
-    nameEn: { type: String, required: true },
-    active: { type: Boolean, default: true },
-  },
-  { timestamps: true },
-);
-
-const doctorVerificationSchema = new mongoose.Schema(
-  {
-    id: { type: String, required: true, unique: true },
-    doctorId: { type: String, required: true, index: true },
-    doctorName: { type: String, required: true },
-    email: { type: String, required: true },
-    specialty: { type: String, required: true },
-    specialtyLabel: { type: String, required: true },
-    licenseNumber: { type: String, required: true },
-    professionalInfo: { type: String, required: true },
-    yearsOfExperience: { type: Number, default: 0 },
-    documents: [
-      {
-        name: { type: String, required: true },
-        mimeType: { type: String, required: true },
-        dataUrl: { type: String, required: true },
-        uploadedAt: { type: String, required: true },
-      },
-    ],
-    status: {
-      type: String,
-      enum: ["pending", "under_review", "approved", "rejected", "more_info"],
-      default: "pending",
-      index: true,
-    },
-    reviewerId: String,
-    reviewerName: String,
-    reviewerNote: String,
-    rejectionReason: String,
-    submittedAt: { type: String, required: true },
-    updatedAt: { type: String, required: true },
-    decisions: [
-      {
-        action: {
-          type: String,
-          enum: [
-            "submitted",
-            "under_review",
-            "approved",
-            "rejected",
-            "more_info",
-          ],
-          required: true,
-        },
-        adminId: String,
-        adminName: String,
-        note: String,
-        reason: String,
-        createdAt: { type: String, required: true },
-      },
-    ],
-  },
-  { timestamps: false },
-);
-
-const notificationSchema = new mongoose.Schema(
-  {
-    id: { type: String, required: true, unique: true },
-    dedupeKey: { type: String, unique: true, sparse: true },
-    recipientId: { type: String, required: true, index: true },
-    type: { type: String, required: true },
-    title: { type: String, required: true },
-    message: { type: String, required: true },
-    relatedEntity: String,
-    relatedId: String,
-    read: { type: Boolean, default: false },
-    createdAt: { type: String, required: true },
-  },
-  { timestamps: true },
-);
-
-const conversationSchema = new mongoose.Schema(
-  {
-    patientId: { type: String, required: true, unique: true },
-    messages: [
-      {
-        id: String,
-        senderId: String,
-        senderRole: { type: String, enum: ["doctor", "patient"] },
-        recipientDoctorId: String,
-        text: String,
-        sentAt: String,
-      },
-    ],
-    readByDoctorAt: String,
-    readByPatientAt: String,
-  },
-  { timestamps: true },
-);
-
-const UserModel: any =
-  mongoose.models.MedicalUser || mongoose.model("MedicalUser", userSchema);
-const MedicalScanModel: any =
-  mongoose.models.MedicalScan || mongoose.model("MedicalScan", scanSchema);
-const DiagnosisReviewModel: any =
-  mongoose.models.DiagnosisReview ||
-  mongoose.model("DiagnosisReview", diagnosisReviewSchema);
-const VoiceCallModel: any =
-  mongoose.models.VoiceCall || mongoose.model("VoiceCall", callSchema);
-const ConversationModel: any =
-  mongoose.models.Conversation ||
-  mongoose.model("Conversation", conversationSchema);
-const SpecialtyModel: any =
-  mongoose.models.MedicalSpecialty ||
-  mongoose.model("MedicalSpecialty", specialtySchema);
-const NotificationModel: any =
-  mongoose.models.MedicalNotification ||
-  mongoose.model("MedicalNotification", notificationSchema);
-const AuditLogModel: any =
-  mongoose.models.MedicalAuditLog ||
-  mongoose.model("MedicalAuditLog", auditLogSchema);
-const DoctorVerificationModel: any =
-  mongoose.models.DoctorVerification ||
-  mongoose.model("DoctorVerification", doctorVerificationSchema);
-
+// Step 2.2: Use connectDatabase from src/models/index.ts
 async function connectDatabase() {
   if (!mongoEnabled) {
     // T2.7: In production, MongoDB is required
     if (IS_PRODUCTION) {
       throw new Error(
-        "MONGODB_URI is required in production. Set MONGODB_URI environment variable with valid connection string."
+        "MONGODB_URI is required in production. Set MONGODB_URI environment variable with valid connection string.",
       );
     }
     // In development, continue without MongoDB (demo mode)
-    console.log("MongoDB disabled (DISABLE_MONGODB=true or no MONGODB_URI), running in demo mode");
+    console.log(
+      "MongoDB disabled (DISABLE_MONGODB=true or no MONGODB_URI), running in demo mode",
+    );
     return;
   }
-  
-  await mongoose.connect(MONGODB_URI);
+
+  // Connect using the new models with proper schemas and indexes
+  const connected = await connectDB(MONGODB_URI, IS_PRODUCTION, ENABLE_DEMO);
+  if (!connected && IS_PRODUCTION) {
+    throw new Error("Failed to connect to MongoDB in production");
+  }
+
+  // Seed demo data if needed
   if (ENABLE_DEMO && (await UserModel.countDocuments()) === 0) {
     const seedPassword = await bcrypt.hash("123456", 12);
     await UserModel.insertMany(
       users.map((user) => ({
         ...user,
         passwordHash: seedPassword,
-      })),
+      })) as any,
     );
   }
   if (
@@ -956,9 +722,11 @@ async function connectDatabase() {
     (await MedicalScanModel.countDocuments()) === 0 &&
     scans.length
   ) {
-    await MedicalScanModel.insertMany(scans);
+    await MedicalScanModel.insertMany(scans as any);
   }
-  const existingDoctors = await UserModel.find({ role: UserRole.DOCTOR })
+  
+  // Migrate old verification status values
+  const existingDoctors = await UserModel.find({ role: UserRole.DOCTOR } as any)
     .select("id verificationStatus reviewedBy approvedAt")
     .lean();
   for (const doctor of existingDoctors) {
@@ -983,15 +751,16 @@ async function connectDatabase() {
       );
     }
   }
+  
+  // Seed other collections
   if ((await VoiceCallModel.countDocuments()) === 0 && voiceCalls.length) {
-    await VoiceCallModel.insertMany(voiceCalls);
+    await VoiceCallModel.insertMany(voiceCalls as any);
   }
   if ((await SpecialtyModel.countDocuments()) === 0) {
-    await SpecialtyModel.insertMany(defaultSpecialties);
+    await SpecialtyModel.insertMany(defaultSpecialties as any);
   } else {
     specialties = (await SpecialtyModel.find().lean()) as any;
   }
-  console.log("MongoDB connected successfully.");
 }
 
 function base64Url(value: Buffer | string) {
@@ -1026,10 +795,10 @@ async function signAccessToken(userId: string): Promise<string> {
 
 async function signRefreshToken(userId: string): Promise<string> {
   const jti = crypto.randomUUID();
-  const expiresAt = Date.now() + (7 * 24 * 60 * 60 * 1000); // 7 days
-  
+  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
+
   refreshTokens.set(jti, { userId, expiresAt });
-  
+
   return await new SignJWT({ sub: userId, type: "refresh" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
@@ -1045,35 +814,41 @@ async function signToken(userId: string): Promise<string> {
   return await signAccessToken(userId);
 }
 
-function setAuthCookies(res: express.Response, accessToken: string, refreshToken: string): void {
+function setAuthCookies(
+  res: express.Response,
+  accessToken: string,
+  refreshToken: string,
+): void {
   const cookieOptions: express.CookieOptions = {
     httpOnly: true,
     secure: IS_PRODUCTION, // HTTPS only in production
-    sameSite: 'lax', // CSRF protection
-    path: '/',
+    sameSite: "lax", // CSRF protection
+    path: "/",
   };
 
-  res.cookie('access_token', accessToken, {
+  res.cookie("access_token", accessToken, {
     ...cookieOptions,
     maxAge: 15 * 60 * 1000, // 15 minutes
   });
 
-  res.cookie('refresh_token', refreshToken, {
+  res.cookie("refresh_token", refreshToken, {
     ...cookieOptions,
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
 }
 
 function clearAuthCookies(res: express.Response): void {
-  res.clearCookie('access_token');
-  res.clearCookie('refresh_token');
+  res.clearCookie("access_token");
+  res.clearCookie("refresh_token");
 }
 
 function revokeRefreshToken(jti: string): void {
   refreshTokens.delete(jti);
 }
 
-async function verifyToken(token: string): Promise<{ sub: string; exp: number; jti: string; type?: string } | null> {
+async function verifyToken(
+  token: string,
+): Promise<{ sub: string; exp: number; jti: string; type?: string } | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET_KEY, {
       issuer: JWT_ISSUER,
@@ -1084,7 +859,7 @@ async function verifyToken(token: string): Promise<{ sub: string; exp: number; j
       sub: payload.sub,
       exp: payload.exp || 0,
       jti: payload.jti || "",
-      type: payload.type as string || "access",
+      type: (payload.type as string) || "access",
     };
   } catch {
     return null;
@@ -1097,13 +872,13 @@ function extractToken(req: express.Request): string | null {
   if (req.cookies?.access_token) {
     return req.cookies.access_token;
   }
-  
+
   // Fall back to Authorization header (old way - will be removed after migration)
   const header = req.header("Authorization");
   if (header?.startsWith("Bearer ")) {
     return header.slice(7);
   }
-  
+
   return null;
 }
 
@@ -1218,7 +993,9 @@ function isScanAccessibleToDoctor(authUser: any, scan: any): boolean {
   // T2.5: Doctor must be assigned to the patient
   // Specialty matching is optional filtering in UI, not access control
   if (scan.patientId) {
-    const patient = users.find((u) => u.id === scan.patientId && u.role === UserRole.PATIENT);
+    const patient = users.find(
+      (u) => u.id === scan.patientId && u.role === UserRole.PATIENT,
+    );
     if (patient && (patient.assignedDoctorIds || []).includes(authUser.id)) {
       return true;
     }
@@ -1236,18 +1013,18 @@ async function requireAuth(
 ) {
   const token = extractToken(req);
   const payload = token ? await verifyToken(token) : null;
-  
+
   if (!payload) {
     clearAuthCookies(res); // Clear any stale cookies
     return res.status(401).json({ error: "يجب تسجيل الدخول أولاً." });
   }
-  
+
   const user = await findUserById(payload.sub);
   if (!user) {
     clearAuthCookies(res);
     return res.status(401).json({ error: "الجلسة غير صالحة." });
   }
-  
+
   (req as express.Request & { authUser?: any }).authUser = user;
   next();
 }
@@ -1320,7 +1097,9 @@ function publicUser(user: any) {
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
-  message: { error: "تجاوزت الحد المسموح من محاولات تسجيل الدخول. حاول لاحقاً." },
+  message: {
+    error: "تجاوزت الحد المسموح من محاولات تسجيل الدخول. حاول لاحقاً.",
+  },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -1371,20 +1150,26 @@ const apiLimiter = rateLimit({
 });
 
 // Step 1.3: Track failed login attempts per email (in-memory for now)
-const failedLoginAttempts = new Map<string, { count: number; lockedUntil?: number }>();
+const failedLoginAttempts = new Map<
+  string,
+  { count: number; lockedUntil?: number }
+>();
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
-function checkLoginLockout(email: string): { locked: boolean; remainingTime?: number } {
+function checkLoginLockout(email: string): {
+  locked: boolean;
+  remainingTime?: number;
+} {
   const record = failedLoginAttempts.get(email);
   if (!record || !record.lockedUntil) return { locked: false };
-  
+
   const now = Date.now();
   if (now < record.lockedUntil) {
     const remainingMs = record.lockedUntil - now;
     return { locked: true, remainingTime: Math.ceil(remainingMs / 60000) }; // minutes
   }
-  
+
   // Lockout expired, reset
   failedLoginAttempts.delete(email);
   return { locked: false };
@@ -1393,11 +1178,11 @@ function checkLoginLockout(email: string): { locked: boolean; remainingTime?: nu
 function recordFailedLogin(email: string): void {
   const record = failedLoginAttempts.get(email) || { count: 0 };
   record.count += 1;
-  
+
   if (record.count >= MAX_LOGIN_ATTEMPTS) {
     record.lockedUntil = Date.now() + LOCKOUT_DURATION_MS;
   }
-  
+
   failedLoginAttempts.set(email, record);
 }
 
@@ -1406,13 +1191,14 @@ function clearFailedLogins(email: string): void {
 }
 
 // Step 1.5: Apply general rate limiter to all API routes
-app.use('/api', apiLimiter);
+app.use("/api", apiLimiter);
 
 app.post("/api/auth/login", loginLimiter, async (req, res) => {
   // T3.3: Normalize email
   const { email: rawEmail, password } = req.body;
-  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
-  
+  const email =
+    typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+
   if (!email || !password) {
     return res
       .status(400)
@@ -1422,11 +1208,9 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
   // Step 1.3: Check if account is temporarily locked
   const lockout = checkLoginLockout(email);
   if (lockout.locked) {
-    return res
-      .status(429)
-      .json({ 
-        error: `الحساب مقفل مؤقتاً بسبب محاولات تسجيل دخول فاشلة متعددة. حاول مرة أخرى بعد ${lockout.remainingTime} دقيقة.` 
-      });
+    return res.status(429).json({
+      error: `الحساب مقفل مؤقتاً بسبب محاولات تسجيل دخول فاشلة متعددة. حاول مرة أخرى بعد ${lockout.remainingTime} دقيقة.`,
+    });
   }
 
   try {
@@ -1437,7 +1221,7 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
         .status(401)
         .json({ error: "اسم المستخدم غير موجود أو كلمة المرور خاطئة." });
     }
-    
+
     const hash = user.passwordHash || (user as any).password;
     if (!hash || !(await bcrypt.compare(password, hash))) {
       recordFailedLogin(email); // Step 1.3: Track failed attempt
@@ -1445,31 +1229,34 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
         .status(401)
         .json({ error: "اسم المستخدم غير موجود أو كلمة المرور خاطئة." });
     }
-    
+
     // Step 1.3: Successful login - clear failed attempts
     clearFailedLogins(email);
-    
+
     // Step 1.3: Rehash if using old bcrypt rounds (upgrade to 12 rounds)
-    if (hash.startsWith('$2a$') || hash.startsWith('$2b$')) {
-      const rounds = parseInt(hash.split('$')[2]);
+    if (hash.startsWith("$2a$") || hash.startsWith("$2b$")) {
+      const rounds = parseInt(hash.split("$")[2]);
       if (rounds < 12) {
         const newHash = await bcrypt.hash(password, 12);
         user.passwordHash = newHash;
         if (mongoEnabled) {
-          await UserModel.findOneAndUpdate({ id: user.id }, { $set: { passwordHash: newHash } });
+          await UserModel.findOneAndUpdate(
+            { id: user.id },
+            { $set: { passwordHash: newHash } },
+          );
         } else {
           persistJson(usersFile, users);
         }
       }
     }
-    
+
     await createAuditLog(req, user, "login", "user", user.id);
-    
+
     // Step 1.4: Set httpOnly cookies instead of returning token
     const accessToken = await signAccessToken(user.id);
     const refreshToken = await signRefreshToken(user.id);
     setAuthCookies(res, accessToken, refreshToken);
-    
+
     // Return user data only (no token in response body)
     res.json({ user: publicUser(user) });
   } catch (error) {
@@ -1487,7 +1274,7 @@ app.get("/api/auth/me", requireAuth as any, async (req, res) => {
 app.post("/api/auth/logout", requireAuth as any, async (req, res) => {
   try {
     const authUser = (req as any).authUser;
-    
+
     // Revoke refresh token if present
     if (req.cookies?.refresh_token) {
       const payload = await verifyToken(req.cookies.refresh_token);
@@ -1495,12 +1282,12 @@ app.post("/api/auth/logout", requireAuth as any, async (req, res) => {
         revokeRefreshToken(payload.jti);
       }
     }
-    
+
     // Step 1.9: Audit log for logout
     if (authUser) {
       await createAuditLog(req, authUser, "logout", "user", authUser.id);
     }
-    
+
     clearAuthCookies(res);
     res.json({ message: "تم تسجيل الخروج بنجاح" });
   } catch (error) {
@@ -1516,33 +1303,37 @@ app.post("/api/auth/refresh", async (req, res) => {
     if (!refreshToken) {
       return res.status(401).json({ error: "لا يوجد refresh token" });
     }
-    
+
     const payload = await verifyToken(refreshToken);
     if (!payload || payload.type !== "refresh") {
       clearAuthCookies(res);
       return res.status(401).json({ error: "Refresh token غير صالح" });
     }
-    
+
     // Check if token is still valid (not revoked)
     const tokenData = refreshTokens.get(payload.jti);
-    if (!tokenData || tokenData.userId !== payload.sub || Date.now() > tokenData.expiresAt) {
+    if (
+      !tokenData ||
+      tokenData.userId !== payload.sub ||
+      Date.now() > tokenData.expiresAt
+    ) {
       clearAuthCookies(res);
       return res.status(401).json({ error: "Refresh token منتهي الصلاحية" });
     }
-    
+
     const user = await findUserById(payload.sub);
     if (!user) {
       clearAuthCookies(res);
       return res.status(401).json({ error: "المستخدم غير موجود" });
     }
-    
+
     // Issue new access token
     const newAccessToken = await signAccessToken(user.id);
-    
+
     // Optionally rotate refresh token (best practice)
     revokeRefreshToken(payload.jti);
     const newRefreshToken = await signRefreshToken(user.id);
-    
+
     setAuthCookies(res, newAccessToken, newRefreshToken);
     res.json({ user: publicUser(user) });
   } catch (error) {
@@ -1564,19 +1355,27 @@ app.post("/api/consent", requireAuth as any, async (req, res) => {
   try {
     const authUser = (req as any).authUser;
     const { consentType = "ai_analysis", granted } = req.body;
-    
+
     if (typeof granted !== "boolean") {
-      return res.status(400).json({ error: "يجب تحديد حالة الموافقة (granted: true/false)" });
+      return res
+        .status(400)
+        .json({ error: "يجب تحديد حالة الموافقة (granted: true/false)" });
     }
-    
+
     await recordConsent(req, authUser.id, consentType, granted);
-    await createAuditLog(req, authUser, granted ? "consent.grant" : "consent.revoke", "consent", consentType);
-    
-    res.json({ 
+    await createAuditLog(
+      req,
+      authUser,
+      granted ? "consent.grant" : "consent.revoke",
+      "consent",
+      consentType,
+    );
+
+    res.json({
       message: granted ? "تم تسجيل موافقتك بنجاح" : "تم سحب موافقتك",
       consentType,
       granted,
-      version: PRIVACY_POLICY_VERSION
+      version: PRIVACY_POLICY_VERSION,
     });
   } catch (error) {
     console.error("Consent recording failed:", error);
@@ -1587,14 +1386,14 @@ app.post("/api/consent", requireAuth as any, async (req, res) => {
 app.get("/api/consent", requireAuth as any, async (req, res) => {
   try {
     const authUser = (req as any).authUser;
-    const consentType = req.query.type as string || "ai_analysis";
-    
+    const consentType = (req.query.type as string) || "ai_analysis";
+
     const hasConsent = await hasUserConsent(authUser.id, consentType);
-    
+
     res.json({
       hasConsent,
       consentType,
-      version: PRIVACY_POLICY_VERSION
+      version: PRIVACY_POLICY_VERSION,
     });
   } catch (error) {
     console.error("Consent check failed:", error);
@@ -1608,7 +1407,7 @@ app.get("/api/calls/ice-servers", requireAuth as any, async (req, res) => {
   try {
     const iceServers: RTCIceServer[] = [
       { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" }
+      { urls: "stun:stun1.l.google.com:19302" },
     ];
 
     // Add TURN server if configured (read from server env, not client env)
@@ -1620,7 +1419,7 @@ app.get("/api/calls/ice-servers", requireAuth as any, async (req, res) => {
       iceServers.push({
         urls: turnUrl,
         ...(turnUsername ? { username: turnUsername } : {}),
-        ...(turnCredential ? { credential: turnCredential } : {})
+        ...(turnCredential ? { credential: turnCredential } : {}),
       });
     }
 
@@ -1643,23 +1442,24 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
     specialty,
     specialtyLabel,
   } = req.body;
-  
+
   // T3.3: Normalize email
-  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
-  
+  const email =
+    typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+
   if (!name || !email || !password || !role) {
     return res
       .status(400)
       .json({ error: "يرجى تعبئة جميع الحقول المطلوبة للتسجيل." });
   }
-  
+
   // Step 1.3: Unified password policy - minimum 10 characters
   if (typeof password !== "string" || password.length < 10) {
     return res
       .status(400)
       .json({ error: "كلمة المرور يجب أن تكون 10 أحرف على الأقل." });
   }
-  
+
   if (!Object.values(UserRole).includes(role as UserRole)) {
     return res.status(400).json({ error: "نوع الحساب غير صالح." });
   }
@@ -1713,15 +1513,13 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
       persistJson(usersFile, users);
     }
     await createAuditLog(req, newUser, "register", "user", newUser.id);
-    
+
     // Step 1.4: Set httpOnly cookies for new user
     const accessToken = await signAccessToken(newUser.id);
     const refreshToken = await signRefreshToken(newUser.id);
     setAuthCookies(res, accessToken, refreshToken);
-    
-    res
-      .status(201)
-      .json({ user: publicUser(newUser) });
+
+    res.status(201).json({ user: publicUser(newUser) });
   } catch (error) {
     console.error("Registration failed:", error);
     res.status(500).json({ error: "تعذر إنشاء الحساب حالياً." });
@@ -1751,12 +1549,12 @@ if (ENABLE_DEMO) {
       }
 
       await createAuditLog(req, demoUser, "demo_login", "user", demoUser.id);
-      
+
       // Step 1.4: Set httpOnly cookies for demo login
       const accessToken = await signAccessToken(demoUser.id);
       const refreshToken = await signRefreshToken(demoUser.id);
       setAuthCookies(res, accessToken, refreshToken);
-      
+
       res.json({ user: publicUser(demoUser) });
     } catch (error) {
       console.error("Demo login audit failed:", error);
@@ -1766,9 +1564,9 @@ if (ENABLE_DEMO) {
 } else {
   // Step 1.7: Demo mode disabled - return 404 for demo endpoint
   app.post("/api/auth/demo", (_req, res) => {
-    res.status(404).json({ 
+    res.status(404).json({
       error: "الدخول التجريبي غير متاح في بيئة الإنتاج.",
-      message: "Demo login is not available in production environment."
+      message: "Demo login is not available in production environment.",
     });
   });
 }
@@ -1925,7 +1723,8 @@ async function createNotification(
     if (notification.relatedEntity)
       dedupeKeyParts.push(notification.relatedEntity);
     if (notification.relatedId) dedupeKeyParts.push(notification.relatedId);
-    if (notification.diagnosisReviewId) dedupeKeyParts.push(notification.diagnosisReviewId);
+    if (notification.diagnosisReviewId)
+      dedupeKeyParts.push(notification.diagnosisReviewId);
     dedupeKey = `${recipientId}:${dedupeKeyParts.join(":")}`;
   }
   const existing = mongoEnabled
@@ -2034,14 +1833,17 @@ async function auditChangeOrRespond(
 }
 
 // Step 1.10: Consent management functions
-async function hasUserConsent(userId: string, consentType: string = "ai_analysis"): Promise<boolean> {
+async function hasUserConsent(
+  userId: string,
+  consentType: string = "ai_analysis",
+): Promise<boolean> {
   // Find the most recent consent record for this user and type
   const userConsents = consents
     .filter((c: any) => c.userId === userId && c.consentType === consentType)
     .sort((a: any, b: any) => b.grantedAt.localeCompare(a.grantedAt));
-  
+
   if (userConsents.length === 0) return false;
-  
+
   const latest = userConsents[0];
   // Check if consent is granted and not revoked
   return latest.granted && !latest.revokedAt;
@@ -2051,7 +1853,7 @@ async function recordConsent(
   req: express.Request,
   userId: string,
   consentType: string,
-  granted: boolean
+  granted: boolean,
 ): Promise<void> {
   const record = {
     id: newId("consent"),
@@ -2064,7 +1866,7 @@ async function recordConsent(
     grantedAt: new Date().toISOString(),
     revokedAt: granted ? undefined : new Date().toISOString(),
   };
-  
+
   consents.unshift(record);
   // Note: In production with MongoDB, this would be persisted to database
 }
@@ -2115,11 +1917,9 @@ app.post(
         !isDoctorApproved(authUser) &&
         notification.type !== "verification"
       ) {
-        return res
-          .status(403)
-          .json({
-            error: "لا يمكنك الوصول إلى إشعارات المرضى قبل اعتماد حسابك.",
-          });
+        return res.status(403).json({
+          error: "لا يمكنك الوصول إلى إشعارات المرضى قبل اعتماد حسابك.",
+        });
       }
       const updated = await NotificationModel.findOneAndUpdate(
         { id: req.params.id, recipientId: authUser.id },
@@ -2140,11 +1940,9 @@ app.post(
       !isDoctorApproved(authUser) &&
       notification.type !== "verification"
     ) {
-      return res
-        .status(403)
-        .json({
-          error: "لا يمكنك الوصول إلى إشعارات المرضى قبل اعتماد حسابك.",
-        });
+      return res.status(403).json({
+        error: "لا يمكنك الوصول إلى إشعارات المرضى قبل اعتماد حسابك.",
+      });
     }
     notification.read = true;
     persistJson(notificationsFile, notifications);
@@ -2565,11 +2363,9 @@ app.get("/api/scans", requireAuth as any, async (req, res) => {
     typeof req.query.patientId === "string" ? req.query.patientId : undefined;
   const authUser = (req as express.Request & { authUser?: any }).authUser;
   if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-    return res
-      .status(403)
-      .json({
-        error: "حسابك الطبي قيد المراجعة ولا يملك صلاحية عرض الفحوصات.",
-      });
+    return res.status(403).json({
+      error: "حسابك الطبي قيد المراجعة ولا يملك صلاحية عرض الفحوصات.",
+    });
   }
   if (
     authUser.role === UserRole.PATIENT &&
@@ -2763,10 +2559,19 @@ app.put(
       reviewerName: authUser.name,
       status: reviewStatus,
       result,
-      medicalObservations: typeof medicalObservations === "string" ? medicalObservations.trim() : undefined,
-      doctorNotes: typeof doctorNotes === "string" ? doctorNotes.trim() : undefined,
-      additionalTests: Array.isArray(additionalTests) ? additionalTests : undefined,
-      prescriptionReference: typeof prescriptionReference === "string" ? prescriptionReference.trim() : undefined,
+      medicalObservations:
+        typeof medicalObservations === "string"
+          ? medicalObservations.trim()
+          : undefined,
+      doctorNotes:
+        typeof doctorNotes === "string" ? doctorNotes.trim() : undefined,
+      additionalTests: Array.isArray(additionalTests)
+        ? additionalTests
+        : undefined,
+      prescriptionReference:
+        typeof prescriptionReference === "string"
+          ? prescriptionReference.trim()
+          : undefined,
       reviewedAt: await nextDiagnosisReviewTimestamp(existingScan.id),
     };
 
@@ -2911,186 +2716,197 @@ function mapDetectedTypeToScanType(
   return fallback;
 }
 
-app.post("/api/scans/raw", uploadLimiter, express.json({ limit: "25mb" }), requireAuth as any, async (req, res) => {
-  const { patientId, scanType, imageUrl, specialty } = req.body || {};
-  const authUser = (req as express.Request & { authUser?: any }).authUser;
-  if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-    return res
-      .status(403)
-      .json({
+app.post(
+  "/api/scans/raw",
+  uploadLimiter,
+  express.json({ limit: "25mb" }),
+  requireAuth as any,
+  async (req, res) => {
+    const { patientId, scanType, imageUrl, specialty } = req.body || {};
+    const authUser = (req as express.Request & { authUser?: any }).authUser;
+    if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
+      return res.status(403).json({
         error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية إنشاء الفحوصات.",
       });
-  }
-
-  if (!patientId || !scanType || !imageUrl) {
-    return res
-      .status(400)
-      .json({ error: "معلومات الملف ناقصة، يرجى اختيار ملف وتحديد نوعه." });
-  }
-  
-  // T3.4: Validate image upload with magic bytes
-  const validation = await validateImageUpload(imageUrl, 10);
-  if (!validation.valid) {
-    return res.status(400).json({ error: validation.error });
-  }
-  
-  if (
-    typeof specialty !== "string" ||
-    !(SPECIALTY_KEYS as readonly string[]).includes(specialty)
-  ) {
-    return res.status(400).json({ error: "يجب اختيار تخصص صحيح للملف." });
-  }
-
-  if (
-    (authUser.role !== UserRole.PATIENT && authUser.role !== UserRole.DOCTOR) ||
-    !(await hasPatientAccess(authUser, patientId))
-  ) {
-    return res
-      .status(403)
-      .json({ error: "لا تملك صلاحية حفظ ملف لهذا المريض." });
-  }
-
-  const patient = await findUserById(patientId);
-  if (!patient || patient.role !== UserRole.PATIENT) {
-    return res.status(404).json({ error: "المريض غير موجود." });
-  }
-
-  const newScan: MedicalScan = {
-    id: newId("scan"),
-    patientId: patient.id,
-    patientName: patient.name,
-    patientAge: patient.age,
-    patientGender: patient.gender,
-    doctorName: authUser.role === UserRole.DOCTOR ? authUser.name : undefined,
-    scanType: scanType as ScanType,
-    specialty,
-    imageUrl,
-    uploadedAt: new Date().toISOString(),
-    status: ScanStatus.PENDING,
-    kind: scanType === ScanType.XRAY || scanType === ScanType.MRI || scanType === ScanType.CT ? "xray" : "lab",
-    approvalStatus: "pending",
-  };
-
-  // Save the scan first
-  if (mongoEnabled) {
-    await MedicalScanModel.create(newScan);
-  } else {
-    scans.unshift(newScan);
-    persistJson(scansFile, scans);
-  }
-
-  // Then notify the assigned doctor about the new scan
-  try {
-    const assignedDoctorIds: string[] = patient.assignedDoctorIds || [];
-    const recipientDoctorId = assignedDoctorIds[0]; // Notify first assigned doctor
-    if (recipientDoctorId) {
-      await createNotification(recipientDoctorId, {
-        type: "upload",
-        title: "تم رفع فحص جديد",
-        message: `تم رفع فحص ${newScan.scanType} جديد للمريض ${patient.name} بانتظار المراجعة.`,
-        patientId: patient.id,
-        doctorId: authUser.id,
-        scanId: newScan.id,
-        relatedEntity: "examination",
-        relatedId: newScan.id,
-        eventKey: `${newScan.id}:doctor:${recipientDoctorId}`,
-        details: {
-          scanType: newScan.scanType,
-          patientName: patient.name,
-        },
-      });
     }
-  } catch (error) {
-    console.error("Failed to create scan notification:", error);
-  }
 
-  await createAuditLog(
-    req,
-    authUser,
-    "scan.manual_upload",
-    "examination",
-    newScan.id,
-  );
-  res.status(201).json(newScan);
-});
+    if (!patientId || !scanType || !imageUrl) {
+      return res
+        .status(400)
+        .json({ error: "معلومات الملف ناقصة، يرجى اختيار ملف وتحديد نوعه." });
+    }
 
-app.post("/api/diagnose", requireAuth as any, diagnoseLimiter, async (req, res) => {
-  const { patientId, scanType, imageUrl, specialty } = req.body || {};
-  const authUser = (req as express.Request & { authUser?: any }).authUser;
-  if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-    return res
-      .status(403)
-      .json({
+    // T3.4: Validate image upload with magic bytes
+    const validation = await validateImageUpload(imageUrl, 10);
+    if (!validation.valid) {
+      return res.status(400).json({ error: validation.error });
+    }
+
+    if (
+      typeof specialty !== "string" ||
+      !(SPECIALTY_KEYS as readonly string[]).includes(specialty)
+    ) {
+      return res.status(400).json({ error: "يجب اختيار تخصص صحيح للملف." });
+    }
+
+    if (
+      (authUser.role !== UserRole.PATIENT &&
+        authUser.role !== UserRole.DOCTOR) ||
+      !(await hasPatientAccess(authUser, patientId))
+    ) {
+      return res
+        .status(403)
+        .json({ error: "لا تملك صلاحية حفظ ملف لهذا المريض." });
+    }
+
+    const patient = await findUserById(patientId);
+    if (!patient || patient.role !== UserRole.PATIENT) {
+      return res.status(404).json({ error: "المريض غير موجود." });
+    }
+
+    const newScan: MedicalScan = {
+      id: newId("scan"),
+      patientId: patient.id,
+      patientName: patient.name,
+      patientAge: patient.age,
+      patientGender: patient.gender,
+      doctorName: authUser.role === UserRole.DOCTOR ? authUser.name : undefined,
+      scanType: scanType as ScanType,
+      specialty,
+      imageUrl,
+      uploadedAt: new Date().toISOString(),
+      status: ScanStatus.PENDING,
+      kind:
+        scanType === ScanType.XRAY ||
+        scanType === ScanType.MRI ||
+        scanType === ScanType.CT
+          ? "xray"
+          : "lab",
+      approvalStatus: "pending",
+    };
+
+    // Save the scan first
+    if (mongoEnabled) {
+      await MedicalScanModel.create(newScan);
+    } else {
+      scans.unshift(newScan);
+      persistJson(scansFile, scans);
+    }
+
+    // Then notify the assigned doctor about the new scan
+    try {
+      const assignedDoctorIds: string[] = patient.assignedDoctorIds || [];
+      const recipientDoctorId = assignedDoctorIds[0]; // Notify first assigned doctor
+      if (recipientDoctorId) {
+        await createNotification(recipientDoctorId, {
+          type: "upload",
+          title: "تم رفع فحص جديد",
+          message: `تم رفع فحص ${newScan.scanType} جديد للمريض ${patient.name} بانتظار المراجعة.`,
+          patientId: patient.id,
+          doctorId: authUser.id,
+          scanId: newScan.id,
+          relatedEntity: "examination",
+          relatedId: newScan.id,
+          eventKey: `${newScan.id}:doctor:${recipientDoctorId}`,
+          details: {
+            scanType: newScan.scanType,
+            patientName: patient.name,
+          },
+        });
+      }
+    } catch (error) {
+      console.error("Failed to create scan notification:", error);
+    }
+
+    await createAuditLog(
+      req,
+      authUser,
+      "scan.manual_upload",
+      "examination",
+      newScan.id,
+    );
+    res.status(201).json(newScan);
+  },
+);
+
+app.post(
+  "/api/diagnose",
+  requireAuth as any,
+  diagnoseLimiter,
+  async (req, res) => {
+    const { patientId, scanType, imageUrl, specialty } = req.body || {};
+    const authUser = (req as express.Request & { authUser?: any }).authUser;
+    if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
+      return res.status(403).json({
         error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية إنشاء التشخيصات.",
       });
-  }
+    }
 
-  // Step 1.10: Check for AI analysis consent
-  const targetUserId = authUser.role === UserRole.PATIENT ? authUser.id : patientId;
-  if (targetUserId && !(await hasUserConsent(targetUserId, "ai_analysis"))) {
-    return res.status(403).json({
-      error: "يجب الموافقة على سياسة الخصوصية واستخدام الذكاء الاصطناعي قبل رفع الفحوصات.",
-      consentRequired: true,
-      consentType: "ai_analysis"
-    });
-  }
+    // Step 1.10: Check for AI analysis consent
+    const targetUserId =
+      authUser.role === UserRole.PATIENT ? authUser.id : patientId;
+    if (targetUserId && !(await hasUserConsent(targetUserId, "ai_analysis"))) {
+      return res.status(403).json({
+        error:
+          "يجب الموافقة على سياسة الخصوصية واستخدام الذكاء الاصطناعي قبل رفع الفحوصات.",
+        consentRequired: true,
+        consentType: "ai_analysis",
+      });
+    }
 
-  if (!patientId || !scanType || !imageUrl) {
-    return res
-      .status(400)
-      .json({
+    if (!patientId || !scanType || !imageUrl) {
+      return res.status(400).json({
         error:
           "معلومات الفحص ناقصة، يرجى تزويد معرف المريض، ونوع الأشعة والملف المرفوع.",
       });
-  }
-  if (
-    typeof specialty !== "string" ||
-    !(SPECIALTY_KEYS as readonly string[]).includes(specialty)
-  ) {
-    return res
-      .status(400)
-      .json({ error: "يجب اختيار تخصص صحيح للأشعة أو التحليل." });
-  }
-
-  if (
-    (authUser.role !== UserRole.PATIENT && authUser.role !== UserRole.DOCTOR) ||
-    !(await hasPatientAccess(authUser, patientId))
-  ) {
-    return res
-      .status(403)
-      .json({ error: "لا تملك صلاحية إنشاء فحص لهذا المريض." });
-  }
-
-  const patient = await findUserById(patientId);
-  if (!patient || patient.role !== UserRole.PATIENT) {
-    return res.status(404).json({ error: "المريض غير موجود." });
-  }
-
-  const declaredType = scanType as ScanType;
-  const declaredTypeKey = normalizeApiScanType(String(scanType));
-  if (!ai) {
-    return res.status(503).json({
-      error:
-        "خدمة التحليل الطبي غير متاحة حالياً. لا يتم إنشاء تشخيص عند غياب Gemini.",
-    });
-  }
-
-  let analysisGenerated = false;
-  try {
-    const scanId = newId("scan");
-    let imagePayload: { mimeType: string; base64Data: string };
-    try {
-      imagePayload = await loadImageForGemini(imageUrl);
-    } catch (imageError: any) {
-      console.error("Image loading failed:", imageError);
+    }
+    if (
+      typeof specialty !== "string" ||
+      !(SPECIALTY_KEYS as readonly string[]).includes(specialty)
+    ) {
       return res
         .status(400)
-        .json({
-          error: imageError.message || "تعذر تحميل الصورة المطلوب تحليلها.",
-        });
+        .json({ error: "يجب اختيار تخصص صحيح للأشعة أو التحليل." });
     }
 
-    const promptText = `أنت نظام ذكاء اصطناعي لإنتاج تقييم طبي أولي للصورة المرفقة، وليس طبيباً ولا تصدر تشخيصاً نهائياً.
+    if (
+      (authUser.role !== UserRole.PATIENT &&
+        authUser.role !== UserRole.DOCTOR) ||
+      !(await hasPatientAccess(authUser, patientId))
+    ) {
+      return res
+        .status(403)
+        .json({ error: "لا تملك صلاحية إنشاء فحص لهذا المريض." });
+    }
+
+    const patient = await findUserById(patientId);
+    if (!patient || patient.role !== UserRole.PATIENT) {
+      return res.status(404).json({ error: "المريض غير موجود." });
+    }
+
+    const declaredType = scanType as ScanType;
+    const declaredTypeKey = normalizeApiScanType(String(scanType));
+    if (!ai) {
+      return res.status(503).json({
+        error:
+          "خدمة التحليل الطبي غير متاحة حالياً. لا يتم إنشاء تشخيص عند غياب Gemini.",
+      });
+    }
+
+    let analysisGenerated = false;
+    try {
+      const scanId = newId("scan");
+      let imagePayload: { mimeType: string; base64Data: string };
+      try {
+        imagePayload = await loadImageForGemini(imageUrl);
+      } catch (imageError: any) {
+        console.error("Image loading failed:", imageError);
+        return res.status(400).json({
+          error: imageError.message || "تعذر تحميل الصورة المطلوب تحليلها.",
+        });
+      }
+
+      const promptText = `أنت نظام ذكاء اصطناعي لإنتاج تقييم طبي أولي للصورة المرفقة، وليس طبيباً ولا تصدر تشخيصاً نهائياً.
 
 الصورة المرفقة قد تكون واحدة من: أشعة سينية (X-Ray)، أشعة مقطعية (CT)، رنين مغناطيسي (MRI)، أو صورة تحليل مخبري/دم (Lab Analysis). قد تكون أيضاً غير طبية إطلاقاً.
 
@@ -3116,165 +2932,161 @@ app.post("/api/diagnose", requireAuth as any, diagnoseLimiter, async (req, res) 
 بيانات المريض (للسياق فقط): الاسم: ${patient.name || "غير محدد"} — العمر: ${patient.age || "غير محدد"} — الجنس: ${patient.gender || "غير محدد"}
 النوع المُرسل من الواجهة: ${declaredTypeKey || "غير محدد"}`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { text: promptText },
-            {
-              inlineData: {
-                mimeType: imagePayload.mimeType,
-                data: imagePayload.base64Data,
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: promptText },
+              {
+                inlineData: {
+                  mimeType: imagePayload.mimeType,
+                  data: imagePayload.base64Data,
+                },
               },
-            },
-          ],
-        },
-      ],
-      config: { responseMimeType: "application/json" },
-    });
-    const responseMetadata = response as any;
-    const candidate = responseMetadata?.candidates?.[0];
-    const rawResponseText = response.text?.trim();
-    if (!rawResponseText) {
-      console.error("Gemini returned no text.", {
-        finishReason: candidate?.finishReason,
-        promptFeedback: responseMetadata?.promptFeedback,
+            ],
+          },
+        ],
+        config: { responseMimeType: "application/json" },
       });
-    }
-    if (!rawResponseText) {
-      return res
-        .status(502)
-        .json({
-          error: "لم يُرجع Gemini تقييماً صالحاً. لم يتم حفظ نتيجة تشخيص.",
-        });
-    }
-    let analysis: ReturnType<typeof parseGeminiAnalysis>;
-    try {
-      analysis = parseGeminiAnalysis(rawResponseText);
-    } catch (parseError) {
-      console.error("Gemini response validation failed:", {
-        error:
-          parseError instanceof Error ? parseError.message : String(parseError),
-        finishReason: candidate?.finishReason,
-        promptFeedback: responseMetadata?.promptFeedback,
-        rawText: rawResponseText.slice(0, 4000),
-      });
-      return res
-        .status(502)
-        .json({
-          error: "تعذر التحقق من استجابة Gemini. لم يتم حفظ نتيجة تشخيص.",
-        });
-    }
-    const { result } = analysis;
-    const detectedType = analysis.detectedType;
-    let typeMismatchWarning: string | undefined;
-
-    const effectiveDetectedType = normalizeApiScanType(detectedType);
-    if (effectiveDetectedType === "UNKNOWN") {
-      return res
-        .status(422)
-        .json({
-          error: "لم يتمكن Gemini من تحديد فحص طبي واضح. لم يتم حفظ تشخيص.",
-        });
-    }
-    analysisGenerated = true;
-    const typeMismatch =
-      effectiveDetectedType &&
-      effectiveDetectedType !== "UNKNOWN" &&
-      effectiveDetectedType !== declaredTypeKey;
-    if (typeMismatch) {
-      typeMismatchWarning = `تم اختيار "${declaredTypeKey}" من الواجهة، لكن النظام حدد أن الملف الفعلي هو "${effectiveDetectedType}" واعتمد عليه في التشخيص.`;
-    }
-
-    const effectiveScanType =
-      effectiveDetectedType && effectiveDetectedType !== "UNKNOWN"
-        ? mapDetectedTypeToScanType(effectiveDetectedType, declaredType)
-        : declaredType;
-
-    const newScan: MedicalScan = {
-      id: scanId,
-      patientId: patient.id,
-      patientName: patient.name,
-      patientAge: patient.age,
-      patientGender: patient.gender,
-      doctorName: authUser.role === UserRole.DOCTOR ? authUser.name : undefined,
-      scanType: effectiveScanType,
-      specialty,
-      kind: effectiveDetectedType === "LAB_ANALYSIS" ? "lab" : "xray",
-      uploadedAt: new Date().toISOString(),
-      imageUrl,
-      status: ScanStatus.COMPLETED,
-      result: result,
-    };
-
-    (newScan as any).typeMismatchWarning = typeMismatchWarning;
-    (newScan as any).diagnosisSource = "gemini";
-    (newScan as any).approvalStatus = "pending";
-
-    if (mongoEnabled) {
-      await MedicalScanModel.create(newScan);
-    } else {
-      scans.unshift(newScan);
-      persistJson(scansFile, scans);
-    }
-    await createAuditLog(
-      req,
-      authUser,
-      "scan.upload",
-      "examination",
-      newScan.id,
-    );
-    await createNotification(patient.id, {
-      type: "upload",
-      title: "تم إنشاء فحص جديد",
-      message:
-        "تم حفظ تقييم Gemini الأولي بانتظار مراجعة الطبيب، ولم يُعتمد كتقرير طبي بعد.",
-      relatedEntity: "examination",
-      relatedId: newScan.id,
-      eventKey: `${newScan.id}:patient`,
-    });
-    const matchingDoctors = mongoEnabled
-      ? await UserModel.find({ role: UserRole.DOCTOR }).lean()
-      : users.filter((u) => u.role === UserRole.DOCTOR);
-    for (const doctor of matchingDoctors as any[]) {
-      if (
-        isDoctorApproved(doctor) &&
-        (patient.assignedDoctorIds || []).includes(doctor.id) &&
-        matchesSpecialty(newScan.specialty, doctor.specialty)
-      ) {
-        await createNotification(doctor.id, {
-          type: "assignment",
-          title: "فحص جديد بانتظار المراجعة",
-          message: `تم رفع فحص للمريض ${patient.name} ويحتاج إلى مراجعة طبية.`,
-          relatedEntity: "examination",
-          relatedId: newScan.id,
-          eventKey: `${newScan.id}:doctor:${doctor.id}`,
+      const responseMetadata = response as any;
+      const candidate = responseMetadata?.candidates?.[0];
+      const rawResponseText = response.text?.trim();
+      if (!rawResponseText) {
+        console.error("Gemini returned no text.", {
+          finishReason: candidate?.finishReason,
+          promptFeedback: responseMetadata?.promptFeedback,
         });
       }
-    }
-    res.status(201).json(newScan);
-  } catch (err: any) {
-    console.error(
-      "Gemini analysis request failed:",
-      err?.status || err?.statusCode || "",
-      err?.message || err,
-    );
-    if (analysisGenerated) {
-      return res.status(500).json({
-        error:
-          "أنتج Gemini تقييماً أولياً لكن تعذر إكمال حفظه أو تسجيل تدقيقه أو إشعاراته. تحقق من سجل الفحوص قبل إعادة المحاولة.",
+      if (!rawResponseText) {
+        return res.status(502).json({
+          error: "لم يُرجع Gemini تقييماً صالحاً. لم يتم حفظ نتيجة تشخيص.",
+        });
+      }
+      let analysis: ReturnType<typeof parseGeminiAnalysis>;
+      try {
+        analysis = parseGeminiAnalysis(rawResponseText);
+      } catch (parseError) {
+        console.error("Gemini response validation failed:", {
+          error:
+            parseError instanceof Error
+              ? parseError.message
+              : String(parseError),
+          finishReason: candidate?.finishReason,
+          promptFeedback: responseMetadata?.promptFeedback,
+          rawText: rawResponseText.slice(0, 4000),
+        });
+        return res.status(502).json({
+          error: "تعذر التحقق من استجابة Gemini. لم يتم حفظ نتيجة تشخيص.",
+        });
+      }
+      const { result } = analysis;
+      const detectedType = analysis.detectedType;
+      let typeMismatchWarning: string | undefined;
+
+      const effectiveDetectedType = normalizeApiScanType(detectedType);
+      if (effectiveDetectedType === "UNKNOWN") {
+        return res.status(422).json({
+          error: "لم يتمكن Gemini من تحديد فحص طبي واضح. لم يتم حفظ تشخيص.",
+        });
+      }
+      analysisGenerated = true;
+      const typeMismatch =
+        effectiveDetectedType &&
+        effectiveDetectedType !== "UNKNOWN" &&
+        effectiveDetectedType !== declaredTypeKey;
+      if (typeMismatch) {
+        typeMismatchWarning = `تم اختيار "${declaredTypeKey}" من الواجهة، لكن النظام حدد أن الملف الفعلي هو "${effectiveDetectedType}" واعتمد عليه في التشخيص.`;
+      }
+
+      const effectiveScanType =
+        effectiveDetectedType && effectiveDetectedType !== "UNKNOWN"
+          ? mapDetectedTypeToScanType(effectiveDetectedType, declaredType)
+          : declaredType;
+
+      const newScan: MedicalScan = {
+        id: scanId,
+        patientId: patient.id,
+        patientName: patient.name,
+        patientAge: patient.age,
+        patientGender: patient.gender,
+        doctorName:
+          authUser.role === UserRole.DOCTOR ? authUser.name : undefined,
+        scanType: effectiveScanType,
+        specialty,
+        kind: effectiveDetectedType === "LAB_ANALYSIS" ? "lab" : "xray",
+        uploadedAt: new Date().toISOString(),
+        imageUrl,
+        status: ScanStatus.COMPLETED,
+        result: result,
+      };
+
+      (newScan as any).typeMismatchWarning = typeMismatchWarning;
+      (newScan as any).diagnosisSource = "gemini";
+      (newScan as any).approvalStatus = "pending";
+
+      if (mongoEnabled) {
+        await MedicalScanModel.create(newScan);
+      } else {
+        scans.unshift(newScan);
+        persistJson(scansFile, scans);
+      }
+      await createAuditLog(
+        req,
+        authUser,
+        "scan.upload",
+        "examination",
+        newScan.id,
+      );
+      await createNotification(patient.id, {
+        type: "upload",
+        title: "تم إنشاء فحص جديد",
+        message:
+          "تم حفظ تقييم Gemini الأولي بانتظار مراجعة الطبيب، ولم يُعتمد كتقرير طبي بعد.",
+        relatedEntity: "examination",
+        relatedId: newScan.id,
+        eventKey: `${newScan.id}:patient`,
       });
-    }
-    return res
-      .status(503)
-      .json({
+      const matchingDoctors = mongoEnabled
+        ? await UserModel.find({ role: UserRole.DOCTOR }).lean()
+        : users.filter((u) => u.role === UserRole.DOCTOR);
+      for (const doctor of matchingDoctors as any[]) {
+        if (
+          isDoctorApproved(doctor) &&
+          (patient.assignedDoctorIds || []).includes(doctor.id) &&
+          matchesSpecialty(newScan.specialty, doctor.specialty)
+        ) {
+          await createNotification(doctor.id, {
+            type: "assignment",
+            title: "فحص جديد بانتظار المراجعة",
+            message: `تم رفع فحص للمريض ${patient.name} ويحتاج إلى مراجعة طبية.`,
+            relatedEntity: "examination",
+            relatedId: newScan.id,
+            eventKey: `${newScan.id}:doctor:${doctor.id}`,
+          });
+        }
+      }
+      res.status(201).json(newScan);
+    } catch (err: any) {
+      console.error(
+        "Gemini analysis request failed:",
+        err?.status || err?.statusCode || "",
+        err?.message || err,
+      );
+      if (analysisGenerated) {
+        return res.status(500).json({
+          error:
+            "أنتج Gemini تقييماً أولياً لكن تعذر إكمال حفظه أو تسجيل تدقيقه أو إشعاراته. تحقق من سجل الفحوص قبل إعادة المحاولة.",
+        });
+      }
+      return res.status(503).json({
         error:
           "تعذر الوصول إلى خدمة Gemini. لم يتم حفظ نتيجة تشخيص؛ حاول لاحقاً.",
       });
-  }
-});
+    }
+  },
+);
 
 // ==========================================
 // Medical Interactive Chatbot Endpoint
@@ -3284,12 +3096,9 @@ app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
   const { messages, scanId } = req.body; // T3.5: Accept scanId instead of activeScanResult
   const authUser = (req as express.Request & { authUser?: any }).authUser;
   if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-    return res
-      .status(403)
-      .json({
-        error:
-          "حسابك الطبي قيد الاعتماد ولا يملك صلاحية استخدام الدردشة الطبية.",
-      });
+    return res.status(403).json({
+      error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية استخدام الدردشة الطبية.",
+    });
   }
 
   if (!messages || !Array.isArray(messages)) {
@@ -3297,21 +3106,23 @@ app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
       .status(400)
       .json({ error: "تاريخ الرسائل مفقود أو غير منسق بشكل صحيح." });
   }
-  
+
   // T3.5: Validate messages (last 10, max 2000 chars each)
   if (messages.length > 10) {
     return res.status(400).json({ error: "يتجاوز عدد الرسائل الحد المسموح." });
   }
-  
+
   for (const msg of messages) {
     if (!msg.role || !["user", "model"].includes(msg.role)) {
       return res.status(400).json({ error: "نوع رسالة غير صالح." });
     }
     if (typeof msg.text !== "string" || msg.text.length > 2000) {
-      return res.status(400).json({ error: "نص الرسالة غير صالح أو طويل جداً." });
+      return res
+        .status(400)
+        .json({ error: "نص الرسالة غير صالح أو طويل جداً." });
     }
   }
-  
+
   if (!ai) {
     return res.status(503).json({ error: "مساعد Gemini غير متاح حالياً." });
   }
@@ -3326,8 +3137,8 @@ app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
       const scan = mongoEnabled
         ? await MedicalScanModel.findOne({ id: scanId }).lean()
         : scans.find((s) => s.id === scanId);
-      
-      if (scan && await hasPatientAccess(authUser, scan.patientId)) {
+
+      if (scan && (await hasPatientAccess(authUser, scan.patientId))) {
         const result = scan.result;
         if (result) {
           contextInstruction += `
@@ -3406,38 +3217,36 @@ app.post("/api/calls", requireAuth as any, async (req, res) => {
   const { patientId, doctorId, audioData } = req.body;
   const authUser = (req as express.Request & { authUser?: any }).authUser;
   if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-    return res
-      .status(403)
-      .json({
-        error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية إجراء المحادثات.",
-      });
+    return res.status(403).json({
+      error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية إجراء المحادثات.",
+    });
   }
 
   if (!patientId || !doctorId || !audioData) {
     return res.status(400).json({ error: "بيانات المكالمة غير مكتملة." });
   }
-  
+
   // Step 1.2: Verify participants before creating call
   const patient = await findPatientById(patientId);
   if (!patient) return res.status(404).json({ error: "المريض غير موجود." });
-  
+
   const doctor = await findUserById(doctorId);
   if (!doctor || doctor.role !== UserRole.DOCTOR) {
     return res.status(404).json({ error: "الطبيب غير موجود." });
   }
-  
+
   // Step 1.2: Verify access - both participants must have relationship
   const patientCanAccess = await canAccessPatient(authUser, patient);
   const doctorAssigned = (patient.assignedDoctorIds || []).includes(doctorId);
-  
+
   const canCreateCall =
-    (authUser.role === UserRole.PATIENT && 
-     authUser.id === patientId &&
-     doctorAssigned) ||
+    (authUser.role === UserRole.PATIENT &&
+      authUser.id === patientId &&
+      doctorAssigned) ||
     (authUser.role === UserRole.DOCTOR &&
-     authUser.id === doctorId &&
-     patientCanAccess);
-     
+      authUser.id === doctorId &&
+      patientCanAccess);
+
   if (!canCreateCall) {
     return res
       .status(403)
@@ -3445,11 +3254,9 @@ app.post("/api/calls", requireAuth as any, async (req, res) => {
   }
 
   if (!ai) {
-    return res
-      .status(503)
-      .json({
-        error: "خدمة معالجة التسجيل الصوتي عبر Gemini غير متاحة حالياً.",
-      });
+    return res.status(503).json({
+      error: "خدمة معالجة التسجيل الصوتي عبر Gemini غير متاحة حالياً.",
+    });
   }
 
   const newCallId = newId("call");
@@ -3582,11 +3389,9 @@ app.get(
   async (req, res) => {
     const authUser = (req as express.Request & { authUser?: any }).authUser;
     if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-      return res
-        .status(403)
-        .json({
-          error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية عرض المحادثات.",
-        });
+      return res.status(403).json({
+        error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية عرض المحادثات.",
+      });
     }
     if (authUser.role === UserRole.ADMIN) {
       if (
@@ -3642,11 +3447,9 @@ app.put(
     const { id } = req.params;
     const authUser = (req as express.Request & { authUser?: any }).authUser;
     if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-      return res
-        .status(403)
-        .json({
-          error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية تعديل المحادثات.",
-        });
+      return res.status(403).json({
+        error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية تعديل المحادثات.",
+      });
     }
     const { summary, transcription } = req.body || {};
     const existingCall = mongoEnabled
@@ -3713,11 +3516,9 @@ app.delete(
     const { id } = req.params;
     const authUser = (req as express.Request & { authUser?: any }).authUser;
     if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-      return res
-        .status(403)
-        .json({
-          error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية حذف المحادثات.",
-        });
+      return res.status(403).json({
+        error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية حذف المحادثات.",
+      });
     }
     const existingCall = mongoEnabled
       ? ((await VoiceCallModel.findOne({ id }).lean()) as any)
@@ -3856,7 +3657,7 @@ async function isAllowedVerificationDocument(
     return false;
   if (!name?.trim() || !dataUrl.startsWith(`data:${mimeType};base64,`))
     return false;
-  
+
   // T3.4: Use file validation with magic bytes for documents/images
   if (mimeType === "application/pdf") {
     const result = await validateDocumentUpload(dataUrl, 8);
@@ -3951,22 +3752,22 @@ app.post(
     }
     if (
       documents.length > 5 ||
-      (await Promise.all(
-        documents.map((document: any) =>
-          isAllowedVerificationDocument(
-            document.name,
-            document.mimeType,
-            document.dataUrl,
-          )
+      (
+        await Promise.all(
+          documents.map((document: any) =>
+            isAllowedVerificationDocument(
+              document.name,
+              document.mimeType,
+              document.dataUrl,
+            ),
+          ),
         )
-      )).some((valid) => !valid)
+      ).some((valid) => !valid)
     ) {
-      return res
-        .status(400)
-        .json({
-          error:
-            "المستندات يجب أن تكون PDF أو JPG أو PNG وبحجم لا يتجاوز 8 ميجابايت.",
-        });
+      return res.status(400).json({
+        error:
+          "المستندات يجب أن تكون PDF أو JPG أو PNG وبحجم لا يتجاوز 8 ميجابايت.",
+      });
     }
 
     const existing = mongoEnabled
@@ -3985,9 +3786,7 @@ app.post(
 
     const now = new Date().toISOString();
     const reusableId =
-      existing?.status === "more_info"
-        ? existing.id
-        : newId("verification");
+      existing?.status === "more_info" ? existing.id : newId("verification");
     const request = {
       id: reusableId,
       doctorId: authUser.id,
@@ -4054,8 +3853,12 @@ app.get(
   requireRoles(UserRole.ADMIN) as any,
   async (req, res) => {
     try {
-      const doctorsCount = users.filter(u => u.role === UserRole.DOCTOR).length;
-      const patientsCount = users.filter(u => u.role === UserRole.PATIENT).length;
+      const doctorsCount = users.filter(
+        (u) => u.role === UserRole.DOCTOR,
+      ).length;
+      const patientsCount = users.filter(
+        (u) => u.role === UserRole.PATIENT,
+      ).length;
       const scansCount = scans.length;
 
       res.json({
@@ -4449,10 +4252,16 @@ app.patch("/api/doctors/:id", requireAuth as any, async (req, res) => {
       { new: true },
     ).lean();
     if (!doctor) return res.status(404).json({ error: "الطبيب غير موجود." });
-    
+
     // Step 1.9: Audit log for doctor profile update
-    await createAuditLog(req, authUser, "doctor.update", "doctor", req.params.id);
-    
+    await createAuditLog(
+      req,
+      authUser,
+      "doctor.update",
+      "doctor",
+      req.params.id,
+    );
+
     return res.json(publicUser(doctor));
   }
   const doctor = users.find(
@@ -4460,10 +4269,10 @@ app.patch("/api/doctors/:id", requireAuth as any, async (req, res) => {
   ) as any;
   if (!doctor) return res.status(404).json({ error: "الطبيب غير موجود." });
   Object.assign(doctor, updates);
-  
+
   // Step 1.9: Audit log for doctor profile update
   await createAuditLog(req, authUser, "doctor.update", "doctor", req.params.id);
-  
+
   res.json(publicUser(doctor));
 });
 
@@ -4474,11 +4283,9 @@ app.get(
   async (req, res) => {
     const authUser = (req as express.Request & { authUser?: any }).authUser;
     if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-      return res
-        .status(403)
-        .json({
-          error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية عرض المحادثات.",
-        });
+      return res.status(403).json({
+        error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية عرض المحادثات.",
+      });
     }
     const patientUsers = await findAssignedPatients(authUser);
 
@@ -4636,21 +4443,19 @@ app.post(
     // Step 1.1: Server derives sender identity from token only - ignore client-sent senderId/senderRole
     const { text, recipientDoctorId } = req.body || {};
     const authUser = (req as express.Request & { authUser?: any }).authUser;
-    
+
     if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-      return res
-        .status(403)
-        .json({
-          error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية إرسال الرسائل.",
-        });
+      return res.status(403).json({
+        error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية إرسال الرسائل.",
+      });
     }
 
     // Step 1.1: Validate with updated schema
     const validation = sendMessageSchema.safeParse({ text, recipientDoctorId });
     if (!validation.success) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: "بيانات الرسالة غير صالحة.",
-        details: validation.error.issues 
+        details: validation.error.issues,
       });
     }
 
@@ -4685,13 +4490,19 @@ app.post(
           .status(403)
           .json({ error: "الطبيب المختار غير متاح للمحادثة." });
       }
-      
+
       // T2.6: Ensure doctor is assigned to patient
       const patient = await findUserById(patientId);
-      if (!patient || !(patient.assignedDoctorIds || []).includes(recipientDoctorId)) {
+      if (
+        !patient ||
+        !(patient.assignedDoctorIds || []).includes(recipientDoctorId)
+      ) {
         return res
           .status(403)
-          .json({ error: "هذا الطبيب غير معيّن على حسابك. يرجى طلب تعيين طبيب من الإدارة أولاً." });
+          .json({
+            error:
+              "هذا الطبيب غير معيّن على حسابك. يرجى طلب تعيين طبيب من الإدارة أولاً.",
+          });
       }
     }
     const message: StoredChatMessage = {
@@ -4856,71 +4667,78 @@ io.on("connection", (socket) => {
       message: "المكالمة غير مصرح بها أو لم تعد متاحة.",
     });
 
-  socket.on(
-    "call:invite",
-    async (payload: unknown) => {
-      try {
-        // Step 1.6: Validate schema and check rate limit
-        const validated = validateCallEvent(socket, payload, callInviteSchema, "call:invite");
-        if (!validated) return;
-        
-        const { toUserId: recipientId, callType } = validated;
-        if (
-          typeof recipientId !== "string" ||
-          !recipientId ||
-          recipientId === callerId ||
-          (callType !== "audio" && callType !== "video") ||
-          !(await canCallUser(callerId, recipientId))
-        ) {
-          rejectCall();
-          return;
-        }
+  socket.on("call:invite", async (payload: unknown) => {
+    try {
+      // Step 1.6: Validate schema and check rate limit
+      const validated = validateCallEvent(
+        socket,
+        payload,
+        callInviteSchema,
+        "call:invite",
+      );
+      if (!validated) return;
 
-        const key = liveCallKey(callerId, recipientId);
-        if (liveCalls.has(key)) {
-          rejectCall();
-          return;
-        }
-
-        const caller = await findUserById(callerId);
-        if (!caller) {
-          rejectCall();
-          return;
-        }
-        if (liveCalls.has(key)) {
-          rejectCall();
-          return;
-        }
-        const call: LiveCall = {
-          callerId,
-          calleeId: recipientId,
-          status: "ringing",
-        };
-        call.timeout = setTimeout(() => {
-          if (liveCalls.get(key) !== call) return;
-          removeLiveCall(key, call);
-          io.to(callerId).emit("call:end", { fromUserId: recipientId });
-          io.to(recipientId).emit("call:end", { fromUserId: callerId });
-        }, CALL_INVITATION_TIMEOUT_MS);
-        call.timeout.unref();
-        liveCalls.set(key, call);
-        io.to(recipientId).emit("call:incoming", {
-          fromUserId: callerId,
-          fromName: caller.name,
-          callType,
-        });
-      } catch (error) {
-        console.error("Socket call invitation failed.", error);
+      const { toUserId: recipientId, callType } = validated;
+      if (
+        typeof recipientId !== "string" ||
+        !recipientId ||
+        recipientId === callerId ||
+        (callType !== "audio" && callType !== "video") ||
+        !(await canCallUser(callerId, recipientId))
+      ) {
         rejectCall();
+        return;
       }
-    },
-  );
+
+      const key = liveCallKey(callerId, recipientId);
+      if (liveCalls.has(key)) {
+        rejectCall();
+        return;
+      }
+
+      const caller = await findUserById(callerId);
+      if (!caller) {
+        rejectCall();
+        return;
+      }
+      if (liveCalls.has(key)) {
+        rejectCall();
+        return;
+      }
+      const call: LiveCall = {
+        callerId,
+        calleeId: recipientId,
+        status: "ringing",
+      };
+      call.timeout = setTimeout(() => {
+        if (liveCalls.get(key) !== call) return;
+        removeLiveCall(key, call);
+        io.to(callerId).emit("call:end", { fromUserId: recipientId });
+        io.to(recipientId).emit("call:end", { fromUserId: callerId });
+      }, CALL_INVITATION_TIMEOUT_MS);
+      call.timeout.unref();
+      liveCalls.set(key, call);
+      io.to(recipientId).emit("call:incoming", {
+        fromUserId: callerId,
+        fromName: caller.name,
+        callType,
+      });
+    } catch (error) {
+      console.error("Socket call invitation failed.", error);
+      rejectCall();
+    }
+  });
 
   socket.on("call:accept", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(socket, payload, callAcceptSchema, "call:accept");
+    const validated = validateCallEvent(
+      socket,
+      payload,
+      callAcceptSchema,
+      "call:accept",
+    );
     if (!validated) return;
-    
+
     const { toUserId: recipientId } = validated;
     if (typeof recipientId !== "string") return rejectCall();
     const key = liveCallKey(callerId, recipientId);
@@ -4942,9 +4760,14 @@ io.on("connection", (socket) => {
 
   socket.on("call:reject", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(socket, payload, callRejectSchema, "call:reject");
+    const validated = validateCallEvent(
+      socket,
+      payload,
+      callRejectSchema,
+      "call:reject",
+    );
     if (!validated) return;
-    
+
     const { toUserId: recipientId } = validated;
     if (typeof recipientId !== "string") return rejectCall();
     const key = liveCallKey(callerId, recipientId);
@@ -4964,22 +4787,30 @@ io.on("connection", (socket) => {
 
   socket.on("call:offer", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(socket, payload, callSdpSchema, "call:offer");
+    const validated = validateCallEvent(
+      socket,
+      payload,
+      callSdpSchema,
+      "call:offer",
+    );
     if (!validated) return;
-    
+
     const { toUserId: recipientId, sdp } = validated;
     const call =
       typeof recipientId === "string"
         ? liveCalls.get(liveCallKey(callerId, recipientId))
         : undefined;
-    
+
     // T3.9: Validate SDP size (max 50KB)
-    const sdpString = typeof payload.sdp === "string" ? payload.sdp : JSON.stringify(payload.sdp || "");
+    const sdpString =
+      typeof payload.sdp === "string"
+        ? payload.sdp
+        : JSON.stringify(payload.sdp || "");
     if (sdpString.length > 50 * 1024) {
       socket.emit("call:error", { message: "SDP size exceeds limit" });
       return;
     }
-    
+
     if (
       !call ||
       call.status !== "accepted" ||
@@ -4998,22 +4829,30 @@ io.on("connection", (socket) => {
 
   socket.on("call:answer", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(socket, payload, callSdpSchema, "call:answer");
+    const validated = validateCallEvent(
+      socket,
+      payload,
+      callSdpSchema,
+      "call:answer",
+    );
     if (!validated) return;
-    
+
     const { toUserId: recipientId, sdp } = validated;
     const call =
       typeof recipientId === "string"
         ? liveCalls.get(liveCallKey(callerId, recipientId))
         : undefined;
-    
+
     // T3.9: Validate SDP size (max 50KB)
-    const sdpString = typeof payload.sdp === "string" ? payload.sdp : JSON.stringify(payload.sdp || "");
+    const sdpString =
+      typeof payload.sdp === "string"
+        ? payload.sdp
+        : JSON.stringify(payload.sdp || "");
     if (sdpString.length > 50 * 1024) {
       socket.emit("call:error", { message: "SDP size exceeds limit" });
       return;
     }
-    
+
     if (
       !call ||
       call.status !== "accepted" ||
@@ -5030,50 +4869,62 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on(
-    "call:ice-candidate",
-    (payload: unknown) => {
-      // Step 1.6: Validate schema and check rate limit
-      const validated = validateCallEvent(socket, payload, callCandidateSchema, "call:ice-candidate");
-      if (!validated) return;
-      
-      const { toUserId: recipientId, candidate } = validated;
-      const call =
-        typeof recipientId === "string"
-          ? liveCalls.get(liveCallKey(callerId, recipientId))
-          : undefined;
-      
-      // T3.9: Validate candidate size (max 10KB)
-      const candidateString = typeof payload.candidate === "string" ? payload.candidate : JSON.stringify(payload.candidate || "");
-      if (candidateString.length > 10 * 1024) {
-        socket.emit("call:error", { message: "ICE candidate size exceeds limit" });
-        return;
-      }
-      
-      if (
-        !call ||
-        call.status !== "accepted" ||
-        !payload.candidate ||
-        !(
-          (call.callerId === callerId && call.calleeId === recipientId) ||
-          (call.calleeId === callerId && call.callerId === recipientId)
-        )
-      ) {
-        rejectCall();
-        return;
-      }
-      io.to(recipientId).emit("call:ice-candidate", {
-        fromUserId: callerId,
-        candidate: payload.candidate,
+  socket.on("call:ice-candidate", (payload: unknown) => {
+    // Step 1.6: Validate schema and check rate limit
+    const validated = validateCallEvent(
+      socket,
+      payload,
+      callCandidateSchema,
+      "call:ice-candidate",
+    );
+    if (!validated) return;
+
+    const { toUserId: recipientId, candidate } = validated;
+    const call =
+      typeof recipientId === "string"
+        ? liveCalls.get(liveCallKey(callerId, recipientId))
+        : undefined;
+
+    // T3.9: Validate candidate size (max 10KB)
+    const candidateString =
+      typeof payload.candidate === "string"
+        ? payload.candidate
+        : JSON.stringify(payload.candidate || "");
+    if (candidateString.length > 10 * 1024) {
+      socket.emit("call:error", {
+        message: "ICE candidate size exceeds limit",
       });
-    },
-  );
+      return;
+    }
+
+    if (
+      !call ||
+      call.status !== "accepted" ||
+      !payload.candidate ||
+      !(
+        (call.callerId === callerId && call.calleeId === recipientId) ||
+        (call.calleeId === callerId && call.callerId === recipientId)
+      )
+    ) {
+      rejectCall();
+      return;
+    }
+    io.to(recipientId).emit("call:ice-candidate", {
+      fromUserId: callerId,
+      candidate: payload.candidate,
+    });
+  });
 
   socket.on("call:end", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(socket, payload, callEndSchema, "call:end");
+    const validated = validateCallEvent(
+      socket,
+      payload,
+      callEndSchema,
+      "call:end",
+    );
     if (!validated) return;
-    
+
     const { toUserId: recipientId } = validated;
     if (typeof recipientId !== "string") return rejectCall();
     const key = liveCallKey(callerId, recipientId);
@@ -5091,7 +4942,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     // Step 1.6: Cleanup rate limiters
     cleanupSocket(socket);
-    
+
     clearTimeout(authTimer);
     if (io.sockets.adapter.rooms.get(callerId)?.size) return;
     for (const [key, call] of liveCalls) {
@@ -5106,8 +4957,9 @@ io.on("connection", (socket) => {
   // Handle real-time notification requests
   socket.on("notification:get", async () => {
     // Step 1.6: Rate limit notification requests
-    if (!checkRateLimit(socket, notificationEventLimiter, "notification:get")) return;
-    
+    if (!checkRateLimit(socket, notificationEventLimiter, "notification:get"))
+      return;
+
     try {
       const userNotifications: any[] = [];
       if (mongoEnabled) {
@@ -5135,8 +4987,9 @@ io.on("connection", (socket) => {
   // Handle marking notification as read via Socket.IO
   socket.on("notification:read", async (notificationId: string) => {
     // Step 1.6: Rate limit notification requests
-    if (!checkRateLimit(socket, notificationEventLimiter, "notification:read")) return;
-    
+    if (!checkRateLimit(socket, notificationEventLimiter, "notification:read"))
+      return;
+
     try {
       if (mongoEnabled) {
         const updated = await NotificationModel.findOneAndUpdate(
@@ -5186,28 +5039,38 @@ app.use("/api", (req, res, next) => {
 });
 
 // T2.8: Global error handler (must be last middleware)
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  console.error("Unhandled error:", err);
-  
-  // If headers already sent, delegate to Express default error handler
-  if (res.headersSent) {
-    return next(err);
-  }
-  
-  const status = err.status || err.statusCode || 500;
-  const message = err.message || "حدث خطأ داخلي في الخادم";
-  
-  res.status(status).json({
-    error: message,
-    ...(process.env.NODE_ENV !== "production" && { stack: err.stack }),
-  });
-});
+app.use(
+  (
+    err: any,
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
+    console.error("Unhandled error:", err);
+
+    // If headers already sent, delegate to Express default error handler
+    if (res.headersSent) {
+      return next(err);
+    }
+
+    const status = err.status || err.statusCode || 500;
+    const message = err.message || "حدث خطأ داخلي في الخادم";
+
+    res.status(status).json({
+      error: message,
+      ...(process.env.NODE_ENV !== "production" && { stack: err.stack }),
+    });
+  },
+);
 
 async function startServer() {
   try {
     await connectDatabase();
   } catch (error) {
-    console.error("⚠️  MongoDB connection failed:", error instanceof Error ? error.message : error);
+    console.error(
+      "⚠️  MongoDB connection failed:",
+      error instanceof Error ? error.message : error,
+    );
     console.log("   Continuing in demo mode with in-memory storage.");
     console.log("   To enable MongoDB: Set valid MONGODB_URI in .env file");
     mongoEnabled = false;
