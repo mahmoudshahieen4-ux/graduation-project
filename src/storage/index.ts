@@ -122,6 +122,151 @@ export class LocalDiskAdapter implements StorageAdapter {
 }
 
 /**
+ * S3-Compatible Storage Adapter (Production)
+ * 
+ * To use this adapter:
+ * 1. npm install @aws-sdk/client-s3 @aws-sdk/s3-request-presigner
+ * 2. Set environment variables:
+ *    - AWS_REGION (or S3_REGION)
+ *    - AWS_ACCESS_KEY_ID (or S3_ACCESS_KEY_ID)
+ *    - AWS_SECRET_ACCESS_KEY (or S3_SECRET_ACCESS_KEY)
+ *    - S3_BUCKET_NAME
+ *    - S3_ENDPOINT (optional, for Cloudflare R2 / MinIO / DigitalOcean Spaces)
+ * 3. Initialize with: initializeStorage(new S3StorageAdapter())
+ * 
+ * Example for Cloudflare R2:
+ *   S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+ *   S3_BUCKET_NAME=medical-diagnosis-files
+ *   S3_REGION=auto
+ * 
+ * Example for AWS S3:
+ *   AWS_REGION=us-east-1
+ *   S3_BUCKET_NAME=medical-diagnosis-files
+ * 
+ * This class is provided as a template. Uncomment and install dependencies when needed.
+ */
+/*
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl as getS3SignedUrl } from "@aws-sdk/s3-request-presigner";
+
+export class S3StorageAdapter implements StorageAdapter {
+  private client: S3Client;
+  private bucketName: string;
+  
+  constructor(config?: {
+    region?: string;
+    endpoint?: string;
+    credentials?: { accessKeyId: string; secretAccessKey: string };
+    bucketName?: string;
+  }) {
+    const region = config?.region || process.env.S3_REGION || process.env.AWS_REGION || "us-east-1";
+    const endpoint = config?.endpoint || process.env.S3_ENDPOINT;
+    const accessKeyId = config?.credentials?.accessKeyId || process.env.S3_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID;
+    const secretAccessKey = config?.credentials?.secretAccessKey || process.env.S3_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY;
+    
+    this.bucketName = config?.bucketName || process.env.S3_BUCKET_NAME || "";
+    
+    if (!this.bucketName) {
+      throw new Error("S3_BUCKET_NAME environment variable is required");
+    }
+    
+    if (!accessKeyId || !secretAccessKey) {
+      throw new Error("S3 credentials are required (S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY)");
+    }
+    
+    this.client = new S3Client({
+      region,
+      endpoint,
+      credentials: {
+        accessKeyId,
+        secretAccessKey,
+      },
+      // For S3-compatible services that don't use path-style requests
+      forcePathStyle: !!endpoint,
+    });
+  }
+  
+  async put(key: string, data: Buffer, mimeType: string): Promise<void> {
+    const command = new PutObjectCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      Body: data,
+      ContentType: mimeType,
+      // Optional: add metadata
+      Metadata: {
+        uploadedAt: new Date().toISOString(),
+      },
+    });
+    
+    await this.client.send(command);
+  }
+  
+  async get(key: string): Promise<Buffer | null> {
+    try {
+      const command = new GetObjectCommand({
+        Bucket: this.bucketName,
+        Key: key,
+      });
+      
+      const response = await this.client.send(command);
+      
+      if (!response.Body) {
+        return null;
+      }
+      
+      // Convert stream to buffer
+      const chunks: Uint8Array[] = [];
+      for await (const chunk of response.Body as any) {
+        chunks.push(chunk);
+      }
+      return Buffer.concat(chunks);
+    } catch (error: any) {
+      if (error.name === "NoSuchKey") {
+        return null;
+      }
+      throw error;
+    }
+  }
+  
+  async delete(key: string): Promise<void> {
+    const command = new DeleteObjectCommand({
+      Bucket: this.bucketName,
+      Key: key,
+    });
+    
+    await this.client.send(command);
+  }
+  
+  async getSignedUrl(key: string, expiresIn: number): Promise<string> {
+    const command = new GetObjectCommand({
+      Bucket: this.bucketName,
+      Key: key,
+    });
+    
+    // Generate presigned URL that expires after expiresIn seconds
+    return await getS3SignedUrl(this.client, command, { expiresIn });
+  }
+  
+  async exists(key: string): Promise<boolean> {
+    try {
+      const command = new HeadObjectCommand({
+        Bucket: this.bucketName,
+        Key: key,
+      });
+      
+      await this.client.send(command);
+      return true;
+    } catch (error: any) {
+      if (error.name === "NotFound" || error.name === "NoSuchKey") {
+        return false;
+      }
+      throw error;
+    }
+  }
+}
+*/
+
+/**
  * Generate a unique storage key for a file
  */
 export function generateStorageKey(prefix: string, extension: string): string {
