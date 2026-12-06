@@ -430,7 +430,7 @@
   - ✅ Body size limits prevent memory exhaustion attacks
 - **Next**: Continue with Step 1.6 (Socket.IO hardening)
 
-### step 1.6 � 2025-12-05 � Socket.IO hardening with schema validation and rate limiting
+### step 1.6 — 2025-12-05 — Socket.IO hardening with schema validation and rate limiting
 
 - **Created `src/socket-handlers.ts` module** with reusable Socket.IO security helpers:
   - `SocketRateLimiter` class for per-socket event rate limiting
@@ -554,7 +554,7 @@
   - No breaking changes: app works with or without TURN configuration
 - **Next**: Continue with Step 1.9 (Audit logging)
 
-### step 1.9 � 2025-12-05 � Enhanced audit logging for security monitoring
+### step 1.9 — 2025-12-05 — Enhanced audit logging for security monitoring
 
 - **Verified existing audit infrastructure**:
   - `createAuditLog()` function captures: actor (ID, name, role), action, entity, entity ID, IP address, user agent, timestamp
@@ -611,7 +611,7 @@
   - Provides evidence for regulatory compliance
 - **Next**: Continue with Step 1.10 (Privacy and consent flow)
 
-### step 1.10 � 2025-12-05 � Privacy and consent flow for GDPR/HIPAA compliance
+### step 1.10 — 2025-12-05 — Privacy and consent flow for GDPR/HIPAA compliance
 
 - **Added consent management system**:
   - In-memory consent storage with `consents` array
@@ -650,7 +650,7 @@
   - Granular consent options
 - **Next**: Complete Step 1.11 (Dependency hygiene)
 
-### step 1.11 � 2025-12-05 � Dependency and secret hygiene verification
+### step 1.11 — 2025-12-05 — Dependency and secret hygiene verification
 
 - **Verified existing security measures**:
   - ✓ `.env.example` exists with no real secrets (placeholder values only)
@@ -718,7 +718,7 @@ All security hardening steps completed:
 
 The application is now production-ready from a security perspective! ??
 
-### step 2.1 � 2025-12-05 � MongoDB schemas and indexes defined
+### step 2.1 — 2025-12-05 — MongoDB schemas and indexes defined
 
 - **Decision**: Continued with MongoDB + Mongoose (already installed, flexible for medical data)
 - Created `src/models/index.ts` with comprehensive Mongoose schemas:
@@ -738,7 +738,7 @@ The application is now production-ready from a security perspective! ??
 - ? Models TypeScript compilation passes
 - **Next**: Step 2.2 - Migrate data access layer to use new models
 
-### step 2.2 � 2025-12-05 � Migrated to new MongoDB models
+### step 2.2 — 2025-12-05 — Migrated to new MongoDB models
 
 - Removed all duplicate schema definitions from server.ts (200+ lines of old schemas)
 - Replaced with imports from `src/models/index.ts`
