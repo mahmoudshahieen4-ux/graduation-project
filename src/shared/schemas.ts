@@ -70,20 +70,45 @@ export const doctorVerificationSchema = z.object({
   documents: z.array(verificationDocumentSchema).min(1).max(5),
 });
 
-// Call schemas
+// Call schemas - Step 1.6: Replace z.any() with proper WebRTC schemas
 export const callInviteSchema = z.object({
-  toUserId: z.string(),
+  toUserId: z.string().min(1).max(64),
   callType: z.enum(["audio", "video"]),
 });
 
+// Step 1.6: Proper SDP schema (Session Description Protocol)
 export const callSdpSchema = z.object({
-  toUserId: z.string(),
-  sdp: z.any(), // RTCSessionDescription
+  toUserId: z.string().min(1).max(64),
+  sdp: z.object({
+    type: z.enum(["offer", "answer", "pranswer", "rollback"]),
+    sdp: z.string().min(1).max(50000), // SDP text, limit to prevent abuse
+  }),
 });
 
+// Step 1.6: Proper ICE candidate schema
 export const callCandidateSchema = z.object({
-  toUserId: z.string(),
-  candidate: z.any(), // RTCIceCandidate
+  toUserId: z.string().min(1).max(64),
+  candidate: z.object({
+    candidate: z.string().max(5000), // ICE candidate string
+    sdpMid: z.string().max(100).nullable().optional(),
+    sdpMLineIndex: z.number().int().nonnegative().nullable().optional(),
+    usernameFragment: z.string().max(256).nullable().optional(),
+  }),
+});
+
+// Step 1.6: Call rejection schema
+export const callRejectSchema = z.object({
+  toUserId: z.string().min(1).max(64),
+});
+
+// Step 1.6: Call end schema
+export const callEndSchema = z.object({
+  toUserId: z.string().min(1).max(64),
+});
+
+// Step 1.6: Call accept schema
+export const callAcceptSchema = z.object({
+  toUserId: z.string().min(1).max(64),
 });
 
 // Type exports

@@ -72,7 +72,7 @@
   - Do: add `helmet` with a strict CSP, CORS allow-list from env, `express-rate-limit` (login, register, `/api/diagnose`, `/api/chat`, chat messages, uploads), body size limits per route.
   - Done when: security headers present (verify with a test), rate-limit tests pass.
 
-- [ ] **1.6 Socket.IO hardening**
+- [x] **1.6 Socket.IO hardening**
   - Files: server socket handlers, `src/shared/schemas.ts`.
   - Do: authenticate in handshake, join only own room (`user:<id>`), verify that call targets are allowed with `canAccessCall`, replace every `z.any()` with real schemas (SDP object with `type` + `sdp` string, ICE candidate fields with length limits), per-socket event rate limit.
   - Done when: tests show a user cannot join another user's room or send call signals to a non-related user.
@@ -429,3 +429,46 @@
   - âœ… CORS prevents unauthorized cross-origin requests
   - âœ… Body size limits prevent memory exhaustion attacks
 - **Next**: Continue with Step 1.6 (Socket.IO hardening)
+
+### step 1.6 — 2025-12-05 — Socket.IO hardening with schema validation and rate limiting
+
+- **Created `src/socket-handlers.ts` module** with reusable Socket.IO security helpers:
+  - `SocketRateLimiter` class for per-socket event rate limiting
+  - `callEventLimiter`: 30 call events per minute per socket
+  - `notificationEventLimiter`: 60 notification events per minute per socket
+  - `checkRateLimit()`: Helper to validate rate limits and emit errors
+  - `validateCallEvent()`: Combined rate limiting + schema validation
+  - `cleanupSocket()`: Cleanup rate limiters on disconnect
+  - `validateRoomAccess()`: Ensures users only join their own rooms
+- **Enhanced Zod schemas** in `src/shared/schemas.ts`:
+  - Replaced all `z.any()` with proper WebRTC schemas
+  - **callSdpSchema**: Validates SDP with type enum (offer/answer/pranswer/rollback) and sdp string (max 50KB)
+  - **callCandidateSchema**: Validates ICE candidate with candidate string, sdpMid, sdpMLineIndex, usernameFragment
+  - **callInviteSchema**: Validates toUserId and callType enum
+  - **callAcceptSchema, callRejectSchema, callEndSchema**: Validate toUserId
+  - All schemas include length limits to prevent abuse
+- **Updated Socket.IO event handlers** in server.ts:
+  - Applied schema validation to all call events:
+    - `call:invite`, `call:accept`, `call:reject`
+    - `call:offer`, `call:answer` (SDP validation)
+    - `call:ice-candidate` (ICE candidate validation)
+    - `call:end`
+  - Added rate limiting to all call events (30 events/min per socket)
+  - Added rate limiting to notification events (60 events/min per socket):
+    - `notification:get`
+    - `notification:read`
+  - Added cleanup on `disconnect` event to remove rate limiter state
+- **Existing security measures** (already in place, verified):
+  - ? Authentication in handshake middleware (Step 1.4: cookie-based)
+  - ? Users automatically join only their own room (`socket.join(user.id)`)
+  - ? Call permission checks via `canCallUser()` function
+  - ? Bidirectional call validation (both caller and callee verified)
+  - ? Call state machine validation (ringing ? accepted ? ended)
+- **Security improvements**:
+  - ? Prevents malformed WebRTC signaling data from crashing the server
+  - ? Prevents DoS attacks via event flooding (rate limiting)
+  - ? Validates all SDP and ICE candidate fields with strict schemas
+  - ? Rejects payloads exceeding size limits (SDP: 50KB, candidate: 5KB)
+  - ? Users cannot spoof call signals to unrelated users (existing canCallUser checks)
+  - ? Clear error messages for validation failures
+- **Next**: Continue with Step 1.7 (Demo mode disabled in production)

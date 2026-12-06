@@ -39,7 +39,22 @@ import { parseGeminiAnalysis } from "./src/security/gemini-analysis";
 import { registerPatientRecordRoutes } from "./routes/patientRecords";
 import { matchesSpecialty, SPECIALTY_KEYS } from "./src/shared/specialties";
 import { validateImageUpload, validateDocumentUpload, validateAudioUpload } from "./src/security/file-validation";
-import { sendMessageSchema } from "./src/shared/schemas"; // Step 1.1: Import validation schema
+import { 
+  sendMessageSchema, 
+  callInviteSchema, 
+  callSdpSchema, 
+  callCandidateSchema, 
+  callRejectSchema, 
+  callEndSchema, 
+  callAcceptSchema 
+} from "./src/shared/schemas"; // Step 1.1 & 1.6: Import validation schemas
+import { 
+  callEventLimiter, 
+  notificationEventLimiter, 
+  checkRateLimit, 
+  validateCallEvent, 
+  cleanupSocket 
+} from "./src/socket-handlers"; // Step 1.6: Socket.IO rate limiting and validation helpers
 
 dotenv.config({ quiet: true, override: false });
 
@@ -139,6 +154,8 @@ const io = new SocketIOServer(httpServer, {
   pingTimeout: 60000,
   pingInterval: 25000,
 });
+// Step 1.6: Import rate limiters from socket-handlers module
+
 io.use(async (socket, next) => {
   // Step 1.4: Extract token from cookies
   const cookieHeader = socket.handshake.headers.cookie;
@@ -4685,10 +4702,13 @@ io.on("connection", (socket) => {
 
   socket.on(
     "call:invite",
-    async (payload: { toUserId?: unknown; callType?: unknown }) => {
+    async (payload: unknown) => {
       try {
-        const recipientId = payload?.toUserId;
-        const callType = payload?.callType;
+        // Step 1.6: Validate schema and check rate limit
+        const validated = validateCallEvent(socket, payload, callInviteSchema, "call:invite");
+        if (!validated) return;
+        
+        const { toUserId: recipientId, callType } = validated;
         if (
           typeof recipientId !== "string" ||
           !recipientId ||
@@ -4740,8 +4760,12 @@ io.on("connection", (socket) => {
     },
   );
 
-  socket.on("call:accept", (payload: { toUserId?: unknown }) => {
-    const recipientId = payload?.toUserId;
+  socket.on("call:accept", (payload: unknown) => {
+    // Step 1.6: Validate schema and check rate limit
+    const validated = validateCallEvent(socket, payload, callAcceptSchema, "call:accept");
+    if (!validated) return;
+    
+    const { toUserId: recipientId } = validated;
     if (typeof recipientId !== "string") return rejectCall();
     const key = liveCallKey(callerId, recipientId);
     const call = liveCalls.get(key);
@@ -4760,8 +4784,12 @@ io.on("connection", (socket) => {
     io.to(recipientId).emit("call:accepted", { fromUserId: callerId });
   });
 
-  socket.on("call:reject", (payload: { toUserId?: unknown }) => {
-    const recipientId = payload?.toUserId;
+  socket.on("call:reject", (payload: unknown) => {
+    // Step 1.6: Validate schema and check rate limit
+    const validated = validateCallEvent(socket, payload, callRejectSchema, "call:reject");
+    if (!validated) return;
+    
+    const { toUserId: recipientId } = validated;
     if (typeof recipientId !== "string") return rejectCall();
     const key = liveCallKey(callerId, recipientId);
     const call = liveCalls.get(key);
@@ -4778,8 +4806,12 @@ io.on("connection", (socket) => {
     io.to(recipientId).emit("call:rejected", { fromUserId: callerId });
   });
 
-  socket.on("call:offer", (payload: { toUserId?: unknown; sdp?: unknown }) => {
-    const recipientId = payload?.toUserId;
+  socket.on("call:offer", (payload: unknown) => {
+    // Step 1.6: Validate schema and check rate limit
+    const validated = validateCallEvent(socket, payload, callSdpSchema, "call:offer");
+    if (!validated) return;
+    
+    const { toUserId: recipientId, sdp } = validated;
     const call =
       typeof recipientId === "string"
         ? liveCalls.get(liveCallKey(callerId, recipientId))
@@ -4808,8 +4840,12 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("call:answer", (payload: { toUserId?: unknown; sdp?: unknown }) => {
-    const recipientId = payload?.toUserId;
+  socket.on("call:answer", (payload: unknown) => {
+    // Step 1.6: Validate schema and check rate limit
+    const validated = validateCallEvent(socket, payload, callSdpSchema, "call:answer");
+    if (!validated) return;
+    
+    const { toUserId: recipientId, sdp } = validated;
     const call =
       typeof recipientId === "string"
         ? liveCalls.get(liveCallKey(callerId, recipientId))
@@ -4840,8 +4876,12 @@ io.on("connection", (socket) => {
 
   socket.on(
     "call:ice-candidate",
-    (payload: { toUserId?: unknown; candidate?: unknown }) => {
-      const recipientId = payload?.toUserId;
+    (payload: unknown) => {
+      // Step 1.6: Validate schema and check rate limit
+      const validated = validateCallEvent(socket, payload, callCandidateSchema, "call:ice-candidate");
+      if (!validated) return;
+      
+      const { toUserId: recipientId, candidate } = validated;
       const call =
         typeof recipientId === "string"
           ? liveCalls.get(liveCallKey(callerId, recipientId))
@@ -4873,8 +4913,12 @@ io.on("connection", (socket) => {
     },
   );
 
-  socket.on("call:end", (payload: { toUserId?: unknown }) => {
-    const recipientId = payload?.toUserId;
+  socket.on("call:end", (payload: unknown) => {
+    // Step 1.6: Validate schema and check rate limit
+    const validated = validateCallEvent(socket, payload, callEndSchema, "call:end");
+    if (!validated) return;
+    
+    const { toUserId: recipientId } = validated;
     if (typeof recipientId !== "string") return rejectCall();
     const key = liveCallKey(callerId, recipientId);
     const call = liveCalls.get(key);
@@ -4889,6 +4933,9 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", () => {
+    // Step 1.6: Cleanup rate limiters
+    cleanupSocket(socket);
+    
     clearTimeout(authTimer);
     if (io.sockets.adapter.rooms.get(callerId)?.size) return;
     for (const [key, call] of liveCalls) {
@@ -4902,6 +4949,9 @@ io.on("connection", (socket) => {
 
   // Handle real-time notification requests
   socket.on("notification:get", async () => {
+    // Step 1.6: Rate limit notification requests
+    if (!checkRateLimit(socket, notificationEventLimiter, "notification:get")) return;
+    
     try {
       const userNotifications: any[] = [];
       if (mongoEnabled) {
@@ -4928,6 +4978,9 @@ io.on("connection", (socket) => {
 
   // Handle marking notification as read via Socket.IO
   socket.on("notification:read", async (notificationId: string) => {
+    // Step 1.6: Rate limit notification requests
+    if (!checkRateLimit(socket, notificationEventLimiter, "notification:read")) return;
+    
     try {
       if (mongoEnabled) {
         const updated = await NotificationModel.findOneAndUpdate(
