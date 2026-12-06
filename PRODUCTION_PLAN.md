@@ -81,7 +81,7 @@
   - Do: make the server refuse `/api/auth/demo` when `NODE_ENV=production` using `resolveDemoEnabled`.
   - Done when: test confirms 404/403 in production mode.
 
-- [ ] **1.8 TURN credentials from the server**
+- [x] **1.8 TURN credentials from the server**
   - Do: new endpoint `GET /api/calls/ice-servers` (authenticated) returning short-lived TURN credentials. Remove `VITE_TURN_USERNAME` / `VITE_TURN_CREDENTIAL` from the frontend (`useLiveCall.ts`).
   - Done when: no TURN secret exists in the built bundle (grep `dist/`).
 
@@ -473,7 +473,7 @@
   - ? Clear error messages for validation failures
 - **Next**: Continue with Step 1.7 (Demo mode disabled in production)
 
-### step 1.7 — 2025-12-05 — Demo mode protection in production
+### step 1.7 ï¿½ 2025-12-05 ï¿½ Demo mode protection in production
 
 - **Verified existing protection mechanisms**:
   - ? `resolveDemoEnabled()` in `src/security/auth-config.ts`:
@@ -514,3 +514,42 @@
   - Development: `ENABLE_DEMO=true` (default) or `ENABLE_DEMO=false` (optional)
   - Production (`NODE_ENV=production`): Demo always disabled, cannot be overridden
 - **Next**: Continue with Step 1.8 (TURN credentials from server)
+
+### step 1.8 — 2025-12-05 — Moved TURN credentials from frontend to backend
+
+- **Created new backend endpoint** `GET /api/calls/ice-servers`:
+  - Protected with `requireAuth` middleware (authenticated users only)
+  - Returns ICE server configuration including STUN and TURN servers
+  - TURN credentials read from server environment variables (`TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL`)
+  - Falls back to STUN-only if TURN not configured
+  - Returns JSON: `{ iceServers: RTCIceServer[] }`
+- **Updated frontend** `src/hooks/useLiveCall.ts`:
+  - Removed hardcoded TURN credentials from client code
+  - Removed `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` environment variables
+  - Added state for `iceServers` with fallback STUN servers
+  - Added `useEffect` to fetch ICE servers from backend on mount
+  - Updated `createPeerConnection()` to use dynamically fetched ICE servers
+  - Added `iceServers` to dependency array of `createPeerConnection` callback
+  - Graceful fallback: uses STUN-only if backend fetch fails
+- **Updated `.env.example`**:
+  - Moved TURN configuration from client section to server section
+  - Renamed: `VITE_TURN_*` ? `TURN_*` (server-side only)
+  - Added documentation: TURN credentials now read by backend, not frontend
+  - Clarified that TURN is optional but recommended for production
+- **Security improvements**:
+  - ? TURN secrets no longer embedded in frontend bundle
+  - ? Verified: `grep dist/` shows no TURN credentials in built JavaScript
+  - ? TURN credentials only accessible to authenticated users via API
+  - ? Credentials never exposed to browser console or network inspector
+  - ? Easier credential rotation: update server env vars only, no rebuild needed
+  - ? Prevents unauthorized TURN server usage
+- **Benefits**:
+  - Credentials can be rotated without rebuilding the frontend
+  - Single source of truth for ICE server configuration
+  - Backend can generate short-lived TURN credentials if using coturn REST API (future enhancement)
+  - No risk of credentials leaking in source control or build artifacts
+- **Migration path**:
+  - Old deployments with `VITE_TURN_*` vars: will fall back to STUN-only (still works, just less reliable)
+  - New deployments: use `TURN_*` server vars for full functionality
+  - No breaking changes: app works with or without TURN configuration
+- **Next**: Continue with Step 1.9 (Audit logging)

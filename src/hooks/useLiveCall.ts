@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSocket } from "../lib/socket";
+import { api } from "../lib/api";
 
 export type CallType = "audio" | "video";
 export type CallStatus = "idle" | "outgoing" | "incoming" | "connecting" | "active" | "ended";
@@ -10,30 +11,12 @@ export interface IncomingCallInfo {
   callType: CallType;
 }
 
-// Public STUN servers by default. Optionally add a TURN server via .env:
-//   VITE_TURN_URL=stun:your-turn.example.com:3478  (or turn:...)
-//   VITE_TURN_USERNAME=your_username
-//   VITE_TURN_CREDENTIAL=your_credential
-// When TURN vars are absent, the app falls back to STUN-only (works on most networks).
-const ICE_SERVERS: RTCIceServer[] = [
+// Step 1.8: ICE servers will be fetched from backend instead of hardcoded
+// Fallback STUN servers in case backend fetch fails
+const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" }
 ];
-
-const turnUrl =
-  (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_TURN_URL) || "";
-const turnUsername =
-  (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_TURN_USERNAME) || "";
-const turnCredential =
-  (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_TURN_CREDENTIAL) || "";
-
-if (turnUrl) {
-  ICE_SERVERS.push({
-    urls: turnUrl,
-    ...(turnUsername ? { username: turnUsername } : {}),
-    ...(turnCredential ? { credential: turnCredential } : {})
-  });
-}
 
 export function useLiveCall() {
   const [status, setStatus] = useState<CallStatus>("idle");
@@ -43,6 +26,8 @@ export function useLiveCall() {
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Step 1.8: ICE servers fetched from backend
+  const [iceServers, setIceServers] = useState<RTCIceServer[]>(FALLBACK_ICE_SERVERS);
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -54,6 +39,26 @@ export function useLiveCall() {
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   const socket = getSocket();
+
+  // Step 1.8: Fetch ICE servers from backend on mount
+  useEffect(() => {
+    const fetchIceServers = async () => {
+      try {
+        const response = await api.get("/api/calls/ice-servers");
+        if (response.ok) {
+          const data = await response.json();
+          if (data.iceServers && Array.isArray(data.iceServers)) {
+            setIceServers(data.iceServers);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to fetch ICE servers, using fallback:", error);
+        // Keep using FALLBACK_ICE_SERVERS
+      }
+    };
+    
+    fetchIceServers();
+  }, []);
 
   const cleanup = useCallback(() => {
     pcRef.current?.close();
@@ -73,7 +78,8 @@ export function useLiveCall() {
 
   const createPeerConnection = useCallback(
     (otherUserId: string) => {
-      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      // Step 1.8: Use ICE servers from backend
+      const pc = new RTCPeerConnection({ iceServers });
 
       pc.onicecandidate = (event) => {
         if (event.candidate) {
@@ -104,7 +110,7 @@ export function useLiveCall() {
       pcRef.current = pc;
       return pc;
     },
-    [callType, cleanup, socket]
+    [callType, cleanup, socket, iceServers] // Step 1.8: Added iceServers dependency
   );
 
   const attachLocalStream = useCallback(async (type: CallType) => {

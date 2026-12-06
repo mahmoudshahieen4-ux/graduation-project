@@ -1538,6 +1538,35 @@ app.get("/api/config", (req, res) => {
   });
 });
 
+// Step 1.8: ICE servers endpoint - provides TURN credentials securely from server
+// This prevents TURN secrets from being embedded in the frontend bundle
+app.get("/api/calls/ice-servers", requireAuth as any, async (req, res) => {
+  try {
+    const iceServers: RTCIceServer[] = [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" }
+    ];
+
+    // Add TURN server if configured (read from server env, not client env)
+    const turnUrl = process.env.TURN_URL;
+    const turnUsername = process.env.TURN_USERNAME;
+    const turnCredential = process.env.TURN_CREDENTIAL;
+
+    if (turnUrl) {
+      iceServers.push({
+        urls: turnUrl,
+        ...(turnUsername ? { username: turnUsername } : {}),
+        ...(turnCredential ? { credential: turnCredential } : {})
+      });
+    }
+
+    res.json({ iceServers });
+  } catch (error) {
+    console.error("Failed to generate ICE servers:", error);
+    res.status(500).json({ error: "فشل في الحصول على إعدادات الاتصال" });
+  }
+});
+
 app.post("/api/auth/register", registerLimiter, async (req, res) => {
   const {
     name,
