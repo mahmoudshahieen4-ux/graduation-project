@@ -54,19 +54,22 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
 
       const data = await response.json();
       // Normalize to our Notification interface
-      const normalized: Notification[] = data.map((n: any) => ({
-        id: n.id,
-        recipient: n.recipient,
-        recipientId: n.recipientId,
-        type: n.type || "general",
-        title: n.title || "",
-        message: n.message || "",
-        relatedEntity: n.relatedEntity,
-        relatedId: n.relatedId,
-        read: n.read || false,
-        createdAt: n.createdAt || new Date().toISOString(),
-        dedupeKey: n.dedupeKey,
-      }));
+      const normalized: Notification[] = data.map((n: any) => {
+        // Transform server notification to client format
+        return {
+          id: n.id,
+          recipient: n.recipient,
+          recipientId: n.recipientId,
+          type: n.type || "general",
+          title: n.title || "",
+          message: n.message || "",
+          relatedEntity: n.relatedEntity,
+          relatedId: n.relatedId,
+          read: n.read || false,
+          createdAt: n.createdAt || new Date().toISOString(),
+          dedupeKey: n.dedupeKey,
+        };
+      });
 
       setNotifications(normalized);
       updateUnreadCount(normalized);

@@ -32,6 +32,7 @@ test("T2.8 - asyncHandler passes to next on success", async () => {
   let nextCalled = false;
   const mockNext = (err?: any) => {
     nextCalled = true;
+    if (err) throw err; // Handle error if passed
   };
   
   const mockRes = {

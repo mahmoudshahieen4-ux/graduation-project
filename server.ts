@@ -335,7 +335,7 @@ let notifications: any[] = [];
 let auditLogs: any[] = [];
 let doctorVerifications: any[] = [];
 // Step 1.10: Consent records for privacy compliance
-let consents: any[] = [];
+const consents: any[] = [];
 
 const specialtyKeyByLabel: Record<string, string> = {
   "القلب والأوعية الدموية": "cardiology",
@@ -5086,7 +5086,7 @@ async function startServer() {
   } else {
     const distPath = path
       .join(__dirname, "dist")
-      .replace(/dist[\\\/]dist$/, "dist");
+      .replace(/dist[\\/]dist$/, "dist");
     app.use(express.static(distPath));
     app.get("*", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
