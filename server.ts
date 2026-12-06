@@ -1472,12 +1472,19 @@ app.get("/api/auth/me", requireAuth as any, async (req, res) => {
 // Step 1.4: Logout endpoint - clears cookies and revokes refresh token
 app.post("/api/auth/logout", requireAuth as any, async (req, res) => {
   try {
+    const authUser = (req as any).authUser;
+    
     // Revoke refresh token if present
     if (req.cookies?.refresh_token) {
       const payload = await verifyToken(req.cookies.refresh_token);
       if (payload?.jti) {
         revokeRefreshToken(payload.jti);
       }
+    }
+    
+    // Step 1.9: Audit log for logout
+    if (authUser) {
+      await createAuditLog(req, authUser, "logout", "user", authUser.id);
     }
     
     clearAuthCookies(res);
@@ -4339,6 +4346,10 @@ app.patch("/api/doctors/:id", requireAuth as any, async (req, res) => {
       { new: true },
     ).lean();
     if (!doctor) return res.status(404).json({ error: "الطبيب غير موجود." });
+    
+    // Step 1.9: Audit log for doctor profile update
+    await createAuditLog(req, authUser, "doctor.update", "doctor", req.params.id);
+    
     return res.json(publicUser(doctor));
   }
   const doctor = users.find(
@@ -4346,6 +4357,10 @@ app.patch("/api/doctors/:id", requireAuth as any, async (req, res) => {
   ) as any;
   if (!doctor) return res.status(404).json({ error: "الطبيب غير موجود." });
   Object.assign(doctor, updates);
+  
+  // Step 1.9: Audit log for doctor profile update
+  await createAuditLog(req, authUser, "doctor.update", "doctor", req.params.id);
+  
   res.json(publicUser(doctor));
 });
 

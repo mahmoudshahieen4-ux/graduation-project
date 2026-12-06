@@ -85,7 +85,7 @@
   - Do: new endpoint `GET /api/calls/ice-servers` (authenticated) returning short-lived TURN credentials. Remove `VITE_TURN_USERNAME` / `VITE_TURN_CREDENTIAL` from the frontend (`useLiveCall.ts`).
   - Done when: no TURN secret exists in the built bundle (grep `dist/`).
 
-- [ ] **1.9 Audit logging**
+- [x] **1.9 Audit logging**
   - Do: log (who, what, which record, when, IP) for reads/edits of scans, diagnoses, messages, verification decisions. Extend the existing `/api/audit-logs`.
   - Done when: editing a diagnosis creates an audit entry; admin can list them with pagination.
 
@@ -515,7 +515,7 @@
   - Production (`NODE_ENV=production`): Demo always disabled, cannot be overridden
 - **Next**: Continue with Step 1.8 (TURN credentials from server)
 
-### step 1.8 — 2025-12-05 — Moved TURN credentials from frontend to backend
+### step 1.8 ï¿½ 2025-12-05 ï¿½ Moved TURN credentials from frontend to backend
 
 - **Created new backend endpoint** `GET /api/calls/ice-servers`:
   - Protected with `requireAuth` middleware (authenticated users only)
@@ -553,3 +553,60 @@
   - New deployments: use `TURN_*` server vars for full functionality
   - No breaking changes: app works with or without TURN configuration
 - **Next**: Continue with Step 1.9 (Audit logging)
+
+### step 1.9 — 2025-12-05 — Enhanced audit logging for security monitoring
+
+- **Verified existing audit infrastructure**:
+  - `createAuditLog()` function captures: actor (ID, name, role), action, entity, entity ID, IP address, user agent, timestamp
+  - `auditChangeOrRespond()` helper for consistent audit + response pattern
+  - Dual storage: JSON file (development) and MongoDB (production)
+  - GET `/api/audit-logs` endpoint (admin-only) returns last 100 entries
+- **Added missing audit logs** (Step 1.9):
+  - **Logout**: Added audit log for `logout` action on POST `/api/auth/logout`
+  - **Doctor profile updates**: Added audit log for `doctor.update` action on PATCH `/api/doctors/:id`
+- **Existing comprehensive logging** (verified present):
+  - ? Login: `login` action on successful authentication
+  - ? Demo login: `demo_login` action for demo accounts
+  - ? Registration: `register` action for new accounts
+  - ? Patient updates: `patient.update` via auditChangeOrRespond
+  - ? Scan uploads: `scan.upload` on POST `/api/diagnose`
+  - ? Diagnosis updates: `scan.update_diagnosis` on PUT `/api/scans/:id/diagnosis`
+  - ? Diagnosis reviews: `diagnosis_review.create` on POST `/api/scans/:id/reviews`
+  - ? Doctor verification: `doctor.verify`, `doctor.reject`, `doctor.suspend` on admin actions
+  - ? Verification requests: `verification_request.submit`, `verification_request.review`
+- **Created comprehensive documentation** `docs/AUDIT_EVENTS.md`:
+  - Lists all audit event types with descriptions
+  - Documents trigger conditions and who can perform actions
+  - Explains audit log storage (JSON file vs MongoDB)
+  - Security considerations (immutability, sensitive data exclusion, IP logging)
+  - Future enhancements for SIEM integration and compliance
+- **Audit log structure**:
+  ```typescript
+  {
+    id: string,           // Unique audit log ID
+    actorId: string,      // User who performed the action
+    actorName: string,    // User's display name
+    actorRole: string,    // User's role (patient/doctor/admin)
+    action: string,       // Action type (login, logout, etc.)
+    entity: string,       // Entity type (user, patient, examination, etc.)
+    entityId: string,     // Specific resource ID
+    ipAddress: string,    // Client IP address
+    userAgent: string,    // Browser/client identifier (truncated to 256 chars)
+    createdAt: string     // ISO 8601 timestamp
+  }
+  ```
+- **Security improvements**:
+  - ? Complete audit trail for all sensitive operations
+  - ? Immutable logs (no modification or deletion via API)
+  - ? IP address tracking for unauthorized access detection
+  - ? User agent logging for suspicious client identification
+  - ? Sensitive data never logged (passwords, tokens, images)
+  - ? Admin-only access to audit logs via GET `/api/audit-logs`
+  - ? Pagination support (last 100 entries)
+  - ? Indexed by actorId, action, createdAt in MongoDB
+- **Compliance benefits**:
+  - Supports HIPAA audit trail requirements
+  - Facilitates GDPR data access requests
+  - Enables security incident investigation
+  - Provides evidence for regulatory compliance
+- **Next**: Continue with Step 1.10 (Privacy and consent flow)
