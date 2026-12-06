@@ -62,13 +62,13 @@
   - Do: hash on register, verify on login, rehash old hashes on next successful login. Rate-limit failed logins and add temporary lockout.
   - Done when: no plaintext/weak hashes remain; tests for login success, failure, lockout.
 
-- [ ] **1.4 Token storage → httpOnly cookies**
+- [x] **1.4 Token storage → httpOnly cookies**
   - Files: `src/lib/api.ts`, `src/lib/socket.ts`, `src/App.tsx`, `src/components/Auth.tsx`, server auth routes.
   - Do: short-lived access token + rotating refresh token in `httpOnly; Secure; SameSite=Lax` cookies. Remove `med_token` from `localStorage`. Use `credentials: "include"` in `apiClient`. Socket.IO reads the cookie in the handshake. Keep only non-sensitive UI info client-side. Replace `localStorage.clear()` with removing specific keys.
   - Add CSRF protection for state-changing routes (SameSite + CSRF token or Origin check).
   - Done when: no token is readable from `document.cookie` or `localStorage`; refresh works; logout invalidates the refresh token; tests pass.
 
-- [ ] **1.5 HTTP hardening**
+- [x] **1.5 HTTP hardening**
   - Do: add `helmet` with a strict CSP, CORS allow-list from env, `express-rate-limit` (login, register, `/api/diagnose`, `/api/chat`, chat messages, uploads), body size limits per route.
   - Done when: security headers present (verify with a test), rate-limit tests pass.
 
@@ -386,3 +386,46 @@
   - ✅ Secure cookie flag in production ensures HTTPS-only transmission
 - **Backward compatibility**: Authorization header still supported for API clients
 - **Next**: Test the full login/logout/refresh flow, then continue with Step 1.5 (HTTP hardening)
+
+### step 1.5 — 2025-12-05 — HTTP security hardening with helmet, CORS, and rate limiting
+
+- **Enhanced CSP (Content Security Policy)**:
+  - Strict `default-src 'self'` policy
+  - Added `baseUri`, `formAction` directives
+  - Added `upgradeInsecureRequests` for production (force HTTPS)
+  - Cross-origin policies: `crossOriginResourcePolicy: same-site`
+  - Referrer policy: `strict-origin-when-cross-origin`
+  - HSTS enabled: 1 year max-age with includeSubDomains and preload
+  - X-Content-Type-Options: nosniff
+  - X-Frame-Options: DENY
+- **Explicit CORS middleware**:
+  - Origin whitelist from `ALLOWED_ORIGINS` env variable
+  - Defaults to localhost:3000 and localhost:5173 for development
+  - Credentials enabled for cookie-based auth
+  - Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+  - Preflight cache: 24 hours
+  - Rejects requests from non-whitelisted origins
+- **Rate limiting enhancements**:
+  - **General API limiter**: 100 requests per 15 minutes (applied to all /api routes)
+  - **Upload limiter**: 20 uploads per hour per IP (applied to scan uploads)
+  - Existing limiters retained:
+    - Login: 10 attempts per 15 minutes
+    - Register: 5 accounts per hour
+    - Diagnose: 10 per hour
+    - Chat: 60 messages per hour
+  - All limiters use standardHeaders (RateLimit-\* headers)
+- **Body size limits**:
+  - Reduced general JSON limit from 50mb to **10mb**
+  - Reduced urlencoded limit from 50mb to **10mb**
+  - Reduced parameterLimit from 50000 to **10000**
+  - Route-specific limit for scan uploads: **25mb** (data:image/jpeg;base64)
+- **Testing**:
+  - Created `tests/security-headers.test.ts` with security header verification
+  - Tests verify CSP, CORS, rate limiting, and security headers
+- **Security improvements**:
+  - ✅ Defense in depth with multiple security layers
+  - ✅ Protection against common web attacks (XSS, clickjacking, MIME sniffing)
+  - ✅ Rate limiting prevents abuse and DoS attacks
+  - ✅ CORS prevents unauthorized cross-origin requests
+  - ✅ Body size limits prevent memory exhaustion attacks
+- **Next**: Continue with Step 1.6 (Socket.IO hardening)

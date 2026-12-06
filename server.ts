@@ -12,6 +12,7 @@ import { SignJWT, jwtVerify } from "jose";
 import helmet from "helmet";
 import compression from "compression";
 import rateLimit from "express-rate-limit";
+import cors from "cors"; // Step 1.5: Explicit CORS middleware
 import cookieParser from "cookie-parser"; // Step 1.4: Cookie parser for httpOnly cookies
 import {
   User,
@@ -181,6 +182,7 @@ const CLI_PORT =
 const PORT = ENV_PORT || CLI_PORT || 3000;
 
 // T3.2: Security headers with helmet
+// Step 1.5: Security headers with strict CSP
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -188,14 +190,47 @@ app.use(helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"], // Tailwind requires inline styles
       imgSrc: ["'self'", "data:", "blob:", "https://images.unsplash.com"],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'"], // API calls only to same origin
       fontSrc: ["'self'", "data:"],
       objectSrc: ["'none'"],
-      mediaSrc: ["'self'", "blob:"],
-      frameSrc: ["'none'"],
+      mediaSrc: ["'self'", "blob:"], // For audio/video playback
+      frameSrc: ["'none'"], // No iframes
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      upgradeInsecureRequests: IS_PRODUCTION ? [] : null, // Force HTTPS in production
     },
   },
   crossOriginEmbedderPolicy: false, // Allow external images
+  crossOriginResourcePolicy: { policy: "same-site" },
+  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  hsts: {
+    maxAge: 31536000, // 1 year
+    includeSubDomains: true,
+    preload: true,
+  },
+  noSniff: true, // X-Content-Type-Options: nosniff
+  frameguard: { action: "deny" }, // X-Frame-Options: DENY
+  xssFilter: true, // Legacy XSS protection
+}));
+
+// Step 1.5: Explicit CORS middleware with allow-list
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (mobile apps, Postman, curl, etc.)
+    if (!origin) return callback(null, true);
+    
+    // Check against whitelist
+    if (ALLOWED_ORIGINS.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Origin not allowed by CORS policy'));
+    }
+  },
+  credentials: true, // Allow cookies
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Content-Length', 'Content-Type'],
+  maxAge: 86400, // 24 hours preflight cache
 }));
 
 // T3.2: Compression
@@ -204,9 +239,11 @@ app.use(compression());
 // Step 1.4: Cookie parser middleware
 app.use(cookieParser());
 
-app.use(express.json({ limit: "50mb" }));
+// Step 1.5: Body size limits - reduced from 50mb to reasonable limits
+// Most JSON requests should be small; only scan uploads need larger limits
+app.use(express.json({ limit: "10mb" })); // Most API requests
 app.use(
-  express.urlencoded({ limit: "50mb", extended: true, parameterLimit: 50000 }),
+  express.urlencoded({ limit: "10mb", extended: true, parameterLimit: 10000 }),
 );
 
 // Initialize Gemini Client
@@ -1279,6 +1316,24 @@ const chatLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Step 1.5: Rate limit for file uploads (20 uploads per hour per IP)
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 20,
+  message: { error: "تجاوزت الحد المسموح من عمليات رفع الملفات. حاول لاحقاً." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Step 1.5: General API rate limiter (100 requests per 15 minutes per IP)
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100,
+  message: { error: "تجاوزت الحد المسموح من الطلبات. حاول لاحقاً." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Step 1.3: Track failed login attempts per email (in-memory for now)
 const failedLoginAttempts = new Map<string, { count: number; lockedUntil?: number }>();
 const MAX_LOGIN_ATTEMPTS = 5;
@@ -1313,6 +1368,9 @@ function recordFailedLogin(email: string): void {
 function clearFailedLogins(email: string): void {
   failedLoginAttempts.delete(email);
 }
+
+// Step 1.5: Apply general rate limiter to all API routes
+app.use('/api', apiLimiter);
 
 app.post("/api/auth/login", loginLimiter, async (req, res) => {
   // T3.3: Normalize email
@@ -2698,7 +2756,7 @@ function mapDetectedTypeToScanType(
   return fallback;
 }
 
-app.post("/api/scans/raw", requireAuth as any, async (req, res) => {
+app.post("/api/scans/raw", uploadLimiter, express.json({ limit: "25mb" }), requireAuth as any, async (req, res) => {
   const { patientId, scanType, imageUrl, specialty } = req.body || {};
   const authUser = (req as express.Request & { authUser?: any }).authUser;
   if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
