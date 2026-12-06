@@ -2459,7 +2459,10 @@ async function scansWithDiagnosisReviews(scanRecords: any[]) {
         .sort({ reviewedAt: -1 })
         .lean()) as any)
     : diagnosisReviews.filter((review) => scanIds.includes(review.scanId));
-  return scanRecords.map((scan) => attachDiagnosisReviews(scan, reviews));
+  
+  // T2.3: Inject signed URLs into scans
+  const scansWithReviews = scanRecords.map((scan) => attachDiagnosisReviews(scan, reviews));
+  return await injectScanUrlsArray(scansWithReviews);
 }
 
 async function nextDiagnosisReviewTimestamp(scanId: string): Promise<string> {
