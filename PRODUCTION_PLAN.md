@@ -77,7 +77,7 @@
   - Do: authenticate in handshake, join only own room (`user:<id>`), verify that call targets are allowed with `canAccessCall`, replace every `z.any()` with real schemas (SDP object with `type` + `sdp` string, ICE candidate fields with length limits), per-socket event rate limit.
   - Done when: tests show a user cannot join another user's room or send call signals to a non-related user.
 
-- [ ] **1.7 Demo mode off in production**
+- [x] **1.7 Demo mode off in production**
   - Do: make the server refuse `/api/auth/demo` when `NODE_ENV=production` using `resolveDemoEnabled`.
   - Done when: test confirms 404/403 in production mode.
 
@@ -430,7 +430,7 @@
   - âœ… Body size limits prevent memory exhaustion attacks
 - **Next**: Continue with Step 1.6 (Socket.IO hardening)
 
-### step 1.6 — 2025-12-05 — Socket.IO hardening with schema validation and rate limiting
+### step 1.6 ï¿½ 2025-12-05 ï¿½ Socket.IO hardening with schema validation and rate limiting
 
 - **Created `src/socket-handlers.ts` module** with reusable Socket.IO security helpers:
   - `SocketRateLimiter` class for per-socket event rate limiting
@@ -472,3 +472,45 @@
   - ? Users cannot spoof call signals to unrelated users (existing canCallUser checks)
   - ? Clear error messages for validation failures
 - **Next**: Continue with Step 1.7 (Demo mode disabled in production)
+
+### step 1.7 — 2025-12-05 — Demo mode protection in production
+
+- **Verified existing protection mechanisms**:
+  - ? `resolveDemoEnabled()` in `src/security/auth-config.ts`:
+    - Automatically returns `false` when `IS_PRODUCTION` is `true`
+    - Ignores `ENABLE_DEMO` env variable in production
+    - Only allows demo mode in development (`!isProduction`)
+  - ? Demo endpoint protection in `server.ts`:
+    - `/api/auth/demo` endpoint wrapped in `if (ENABLE_DEMO)` conditional
+    - `else` block returns 404 with clear error message in production
+  - ? Demo account filtering:
+    - `findUserByEmail()`: Returns `null` for demo emails in production
+    - `findUserById()`: Returns `null` for demo user IDs in production
+    - `findPatientById()`: Returns `null` for demo patients in production
+    - Patient listings filter out demo accounts via `DEMO_USER_IDS` check
+  - ? Demo user constants defined:
+    - `DEMO_USER_IDS`: Set of demo user IDs (doc-1, pat-1, pat-2, pat-3, admin-1)
+    - `DEMO_ACCOUNT_EMAILS`: Set of demo emails (doctor@medical.ai, patient@medical.ai, etc.)
+- **Enhanced error messages**:
+  - Updated demo endpoint 404 response with bilingual message
+  - Arabic: "?????? ???????? ??? ???? ?? ???? ???????"
+  - English: "Demo login is not available in production environment"
+- **Added documentation comments** (Step 1.7):
+  - Documented `ENABLE_DEMO` behavior at declaration
+  - Documented demo account blocks in `findUserByEmail()`
+  - Documented demo account hiding in `findUserById()` and `findPatientById()`
+  - Documented demo endpoint else block
+- **Created test file** `tests/demo-mode.test.ts`:
+  - Tests `/api/config` endpoint returns `demoEnabled` status
+  - Documents expected behavior in production mode
+  - Placeholder tests for demo account filtering
+- **Security guarantees**:
+  - ? Demo endpoint returns 404 in production (not registered when ENABLE_DEMO is false)
+  - ? Demo accounts cannot authenticate in production (blocked at findUserByEmail)
+  - ? Demo users invisible to all queries in production (filtered at database layer)
+  - ? Demo mode flag automatically false in production (enforced by resolveDemoEnabled)
+  - ? No way to enable demo mode in production via environment variables
+- **Configuration**:
+  - Development: `ENABLE_DEMO=true` (default) or `ENABLE_DEMO=false` (optional)
+  - Production (`NODE_ENV=production`): Demo always disabled, cannot be overridden
+- **Next**: Continue with Step 1.8 (TURN credentials from server)

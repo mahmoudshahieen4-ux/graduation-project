@@ -63,6 +63,8 @@ const IS_PRODUCTION = NODE_ENV === "production";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const MONGODB_URI = process.env.MONGODB_URI || "";
 const JWT_SECRET = resolveJwtSecret(process.env.JWT_SECRET, IS_PRODUCTION);
+// Step 1.7: Demo mode automatically disabled in production via resolveDemoEnabled()
+// Returns false when IS_PRODUCTION is true, regardless of ENABLE_DEMO env var
 const ENABLE_DEMO = resolveDemoEnabled(process.env.ENABLE_DEMO, IS_PRODUCTION);
 // T3.2: CORS whitelist - defaults to localhost for development
 const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
@@ -1092,6 +1094,7 @@ function extractToken(req: express.Request): string | null {
 }
 
 async function findUserByEmail(email: string) {
+  // Step 1.7: Block demo accounts in production
   const normalizedEmail = email.toLowerCase();
   if (IS_PRODUCTION && DEMO_ACCOUNT_EMAILS.has(normalizedEmail)) return null;
   if (mongoEnabled) {
@@ -1105,12 +1108,14 @@ async function findUserByEmail(email: string) {
 }
 
 async function findUserById(id: string) {
+  // Step 1.7: Hide demo accounts in production
   if (IS_PRODUCTION && DEMO_USER_IDS.has(id)) return null;
   if (mongoEnabled) return await UserModel.findOne({ id }).lean();
   return users.find((u) => u.id === id) || null;
 }
 
 async function findPatientById(id: string) {
+  // Step 1.7: Hide demo accounts in production
   if (IS_PRODUCTION && DEMO_USER_IDS.has(id)) return null;
   if (mongoEnabled) {
     return await UserModel.findOne({ id, role: UserRole.PATIENT }).lean();
@@ -1666,8 +1671,12 @@ if (ENABLE_DEMO) {
     }
   });
 } else {
+  // Step 1.7: Demo mode disabled - return 404 for demo endpoint
   app.post("/api/auth/demo", (_req, res) => {
-    res.status(404).json({ error: "الدخول التجريبي غير متاح في هذه البيئة." });
+    res.status(404).json({ 
+      error: "الدخول التجريبي غير متاح في بيئة الإنتاج.",
+      message: "Demo login is not available in production environment."
+    });
   });
 }
 
