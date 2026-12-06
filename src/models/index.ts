@@ -128,7 +128,15 @@ export interface IMedicalScan extends Document {
   specialty?: string;
   kind?: "xray" | "lab" | "other";
   uploadedAt: string;
-  imageUrl: string; // Will store storage key after Step 2.3
+  
+  // Step 2.3: Object storage fields (new scans use these)
+  storageKey?: string;
+  mimeType?: string;
+  fileSize?: number;
+  
+  // Legacy field (kept for backward compatibility during migration)
+  imageUrl?: string;
+  
   status: "completed" | "pending" | "failed";
   result?: {
     diagnosis: string;
@@ -162,7 +170,15 @@ const scanSchema = new Schema<IMedicalScan>(
     specialty: { type: String, index: true },
     kind: { type: String, enum: ["xray", "lab", "other"] },
     uploadedAt: { type: String, required: true },
-    imageUrl: { type: String, required: true },
+    
+    // Step 2.3: Object storage fields
+    storageKey: { type: String, index: true },
+    mimeType: String,
+    fileSize: Number,
+    
+    // Legacy field (backward compatibility)
+    imageUrl: String,
+    
     status: { 
       type: String, 
       required: true,
@@ -532,7 +548,11 @@ export interface IDoctorVerification extends Document {
   documents: Array<{
     name: string;
     mimeType: string;
-    dataUrl: string; // Will store storage key after Step 2.3
+    // Step 2.3: Object storage fields (new documents use these)
+    storageKey?: string;
+    fileSize?: number;
+    // Legacy field (kept for backward compatibility during migration)
+    dataUrl?: string;
     uploadedAt: string;
   }>;
   status: "pending" | "under_review" | "approved" | "rejected" | "more_info";
@@ -567,7 +587,11 @@ const doctorVerificationSchema = new Schema<IDoctorVerification>(
       {
         name: { type: String, required: true },
         mimeType: { type: String, required: true },
-        dataUrl: { type: String, required: true },
+        // Step 2.3: Object storage fields
+        storageKey: String,
+        fileSize: Number,
+        // Legacy field (backward compatibility)
+        dataUrl: String,
         uploadedAt: { type: String, required: true },
       },
     ],

@@ -41,6 +41,14 @@ import {
   validateDocumentUpload,
   validateAudioUpload,
 } from "./src/security/file-validation";
+// Step 2.3: Object storage service
+import { 
+  initializeStorage, 
+  getStorage, 
+  generateStorageKey, 
+  getExtensionFromMimeType, 
+  parseDataUrl 
+} from "./src/storage";
 import {
   sendMessageSchema,
   callInviteSchema,
@@ -108,6 +116,28 @@ function newId(prefix: string): string {
   return `${prefix}-${timestamp}-${random}`;
 }
 
+/**
+ * T2.3: Inject signed URLs into scans for client consumption
+ * Scans with storageKey get a temporary signed URL in the imageUrl field
+ * Legacy scans with imageUrl (base64) are returned as-is
+ */
+async function injectScanUrls(scan: any): Promise<any> {
+  if (!scan) return scan;
+  
+  if (scan.storageKey) {
+    const storage = getStorage();
+    const signedUrl = await storage.getSignedUrl(scan.storageKey, 3600);
+    return { ...scan, imageUrl: signedUrl };
+  }
+  
+  // Legacy scan with base64 imageUrl - return as-is
+  return scan;
+}
+
+async function injectScanUrlsArray(scans: any[]): Promise<any[]> {
+  return Promise.all(scans.map((scan) => injectScanUrls(scan)));
+}
+
 // ==========================================
 // MongoDB Connection and Models (Step 2.2)
 // ==========================================
@@ -144,6 +174,9 @@ const ConsentModel: any = ConsentModelTyped;
 // Express app setup
 // ==========================================
 const app = express();
+
+// T2.3: Initialize object storage (local disk for dev, S3 for production)
+initializeStorage();
 
 // T3.2: Trust proxy for rate limiting behind reverse proxy
 app.set("trust proxy", 1);
@@ -1348,6 +1381,92 @@ app.get("/api/config", (req, res) => {
   res.json({
     demoEnabled: ENABLE_DEMO,
   });
+});
+
+// T2.3: Serve files from object storage with ownership checks
+app.get("/api/storage/:key", requireAuth as any, async (req, res) => {
+  try {
+    const authUser = (req as express.Request & { authUser?: any }).authUser;
+    const { key } = req.params;
+    
+    if (!key) {
+      return res.status(400).json({ error: "Storage key is required" });
+    }
+    
+    // Decode the key (it was URL-encoded)
+    const storageKey = decodeURIComponent(key);
+    
+    // Check ownership: scan images
+    if (storageKey.startsWith("scans/")) {
+      const scan = await MedicalScanModel.findOne({ storageKey });
+      if (!scan) {
+        return res.status(404).json({ error: "File not found" });
+      }
+      
+      // Verify access to this scan's patient
+      if (!(await hasPatientAccess(authUser, scan.patientId))) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
+      // Retrieve file from storage
+      const storage = getStorage();
+      const fileBuffer = await storage.get(storageKey);
+      
+      if (!fileBuffer) {
+        return res.status(404).json({ error: "File not found in storage" });
+      }
+      
+      // Set appropriate content type
+      res.setHeader("Content-Type", scan.mimeType || "application/octet-stream");
+      res.setHeader("Cache-Control", "private, max-age=3600"); // 1 hour cache
+      return res.send(fileBuffer);
+    }
+    
+    // Check ownership: verification documents
+    if (storageKey.startsWith("verifications/")) {
+      const verification = await DoctorVerificationModel.findOne({
+        "documents.storageKey": storageKey,
+      });
+      
+      if (!verification) {
+        return res.status(404).json({ error: "File not found" });
+      }
+      
+      // Only the doctor who uploaded it or admins can view verification documents
+      if (
+        authUser.id !== verification.doctorId &&
+        authUser.role !== UserRole.ADMIN
+      ) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
+      // Retrieve file from storage
+      const storage = getStorage();
+      const fileBuffer = await storage.get(storageKey);
+      
+      if (!fileBuffer) {
+        return res.status(404).json({ error: "File not found in storage" });
+      }
+      
+      // Find the document metadata
+      const doc = verification.documents.find(
+        (d: any) => d.storageKey === storageKey,
+      );
+      
+      // Set appropriate content type
+      res.setHeader(
+        "Content-Type",
+        doc?.mimeType || "application/octet-stream",
+      );
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      return res.send(fileBuffer);
+    }
+    
+    return res.status(404).json({ error: "File not found" });
+  } catch (error) {
+    console.error("Error serving file from storage:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 // Step 1.10: Consent endpoints for privacy compliance
@@ -2764,6 +2883,20 @@ app.post(
       return res.status(404).json({ error: "المريض غير موجود." });
     }
 
+    // T2.3: Parse and store file in object storage
+    const parsedData = parseDataUrl(imageUrl);
+    if (!parsedData) {
+      return res.status(400).json({ error: "صيغة الملف غير صحيحة." });
+    }
+
+    const { buffer, mimeType } = parsedData;
+    const extension = getExtensionFromMimeType(mimeType);
+    const storageKey = generateStorageKey("scans", extension);
+
+    // Store file in object storage
+    const storage = getStorage();
+    await storage.put(storageKey, buffer, mimeType);
+
     const newScan: MedicalScan = {
       id: newId("scan"),
       patientId: patient.id,
@@ -2773,7 +2906,10 @@ app.post(
       doctorName: authUser.role === UserRole.DOCTOR ? authUser.name : undefined,
       scanType: scanType as ScanType,
       specialty,
-      imageUrl,
+      // T2.3: Store storage metadata instead of base64
+      storageKey,
+      mimeType,
+      fileSize: buffer.length,
       uploadedAt: new Date().toISOString(),
       status: ScanStatus.PENDING,
       kind:
@@ -2825,7 +2961,13 @@ app.post(
       "examination",
       newScan.id,
     );
-    res.status(201).json(newScan);
+    
+    // T2.3: Return the scan with signed URL for immediate display
+    const signedUrl = await storage.getSignedUrl(storageKey, 3600);
+    res.status(201).json({
+      ...newScan,
+      imageUrl: signedUrl, // Frontend expects imageUrl field
+    });
   },
 );
 
@@ -3005,6 +3147,20 @@ app.post(
           ? mapDetectedTypeToScanType(effectiveDetectedType, declaredType)
           : declaredType;
 
+      // T2.3: Parse and store file in object storage
+      const parsedData = parseDataUrl(imageUrl);
+      if (!parsedData) {
+        return res.status(400).json({ error: "صيغة الملف غير صحيحة." });
+      }
+
+      const { buffer, mimeType } = parsedData;
+      const extension = getExtensionFromMimeType(mimeType);
+      const storageKey = generateStorageKey("scans", extension);
+
+      // Store file in object storage
+      const storage = getStorage();
+      await storage.put(storageKey, buffer, mimeType);
+
       const newScan: MedicalScan = {
         id: scanId,
         patientId: patient.id,
@@ -3017,7 +3173,10 @@ app.post(
         specialty,
         kind: effectiveDetectedType === "LAB_ANALYSIS" ? "lab" : "xray",
         uploadedAt: new Date().toISOString(),
-        imageUrl,
+        // T2.3: Store storage metadata instead of base64
+        storageKey,
+        mimeType,
+        fileSize: buffer.length,
         status: ScanStatus.COMPLETED,
         result: result,
       };
@@ -3067,7 +3226,13 @@ app.post(
           });
         }
       }
-      res.status(201).json(newScan);
+      
+      // T2.3: Return the scan with signed URL for immediate display
+      const signedUrl = await storage.getSignedUrl(storageKey, 3600);
+      res.status(201).json({
+        ...newScan,
+        imageUrl: signedUrl, // Frontend expects imageUrl field
+      });
     } catch (err: any) {
       console.error(
         "Gemini analysis request failed:",

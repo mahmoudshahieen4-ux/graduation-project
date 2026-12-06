@@ -1,0 +1,182 @@
+/**
+ * Step 2.3: Object Storage Service
+ * 
+ * Abstracts file storage behind an interface that works with:
+ * - Local disk (development)
+ * - S3-compatible storage (production: AWS S3, Cloudflare R2, MinIO)
+ * 
+ * Files are stored with metadata (key, mimeType, size) in DB,
+ * and actual bytes in object storage.
+ */
+
+import fs from "fs/promises";
+import path from "path";
+import crypto from "crypto";
+
+export interface StorageAdapter {
+  /**
+   * Store a file and return its storage key
+   */
+  put(key: string, data: Buffer, mimeType: string): Promise<void>;
+  
+  /**
+   * Retrieve a file by its key
+   */
+  get(key: string): Promise<Buffer | null>;
+  
+  /**
+   * Delete a file by its key
+   */
+  delete(key: string): Promise<void>;
+  
+  /**
+   * Generate a signed URL for secure file access (for production S3)
+   * Local adapter returns direct path
+   */
+  getSignedUrl(key: string, expiresIn: number): Promise<string>;
+  
+  /**
+   * Check if a file exists
+   */
+  exists(key: string): Promise<boolean>;
+}
+
+/**
+ * Local Disk Storage Adapter (Development)
+ */
+export class LocalDiskAdapter implements StorageAdapter {
+  private basePath: string;
+  
+  constructor(basePath: string = "./data/uploads") {
+    this.basePath = path.resolve(basePath);
+  }
+  
+  private getFilePath(key: string): string {
+    // Prevent directory traversal attacks
+    const sanitizedKey = key.replace(/\.\./g, "").replace(/^\/+/, "");
+    return path.join(this.basePath, sanitizedKey);
+  }
+  
+  async put(key: string, data: Buffer, mimeType: string): Promise<void> {
+    const filePath = this.getFilePath(key);
+    const dir = path.dirname(filePath);
+    
+    // Ensure directory exists
+    await fs.mkdir(dir, { recursive: true });
+    
+    // Write file
+    await fs.writeFile(filePath, data);
+    
+    // Write metadata file alongside
+    const metaPath = `${filePath}.meta.json`;
+    await fs.writeFile(
+      metaPath,
+      JSON.stringify({ key, mimeType, size: data.length, createdAt: new Date().toISOString() }),
+      "utf8"
+    );
+  }
+  
+  async get(key: string): Promise<Buffer | null> {
+    const filePath = this.getFilePath(key);
+    
+    try {
+      return await fs.readFile(filePath);
+    } catch (error: any) {
+      if (error.code === "ENOENT") {
+        return null;
+      }
+      throw error;
+    }
+  }
+  
+  async delete(key: string): Promise<void> {
+    const filePath = this.getFilePath(key);
+    const metaPath = `${filePath}.meta.json`;
+    
+    try {
+      await fs.unlink(filePath);
+      await fs.unlink(metaPath).catch(() => {}); // Ignore if meta doesn't exist
+    } catch (error: any) {
+      if (error.code !== "ENOENT") {
+        throw error;
+      }
+    }
+  }
+  
+  async getSignedUrl(key: string, expiresIn: number): Promise<string> {
+    // For local development, return a direct path
+    // In production with S3, this would generate a presigned URL
+    return `/api/storage/${encodeURIComponent(key)}`;
+  }
+  
+  async exists(key: string): Promise<boolean> {
+    const filePath = this.getFilePath(key);
+    
+    try {
+      await fs.access(filePath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/**
+ * Generate a unique storage key for a file
+ */
+export function generateStorageKey(prefix: string, extension: string): string {
+  const timestamp = Date.now();
+  const random = crypto.randomBytes(8).toString("hex");
+  return `${prefix}/${timestamp}-${random}.${extension}`;
+}
+
+/**
+ * Extract file extension from mime type
+ */
+export function getExtensionFromMimeType(mimeType: string): string {
+  const mimeToExt: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/gif": "gif",
+    "image/webp": "webp",
+    "application/pdf": "pdf",
+    "application/json": "json",
+    "text/plain": "txt",
+  };
+  
+  return mimeToExt[mimeType.toLowerCase()] || "bin";
+}
+
+/**
+ * Parse base64 data URL and extract buffer + mime type
+ */
+export function parseDataUrl(dataUrl: string): { buffer: Buffer; mimeType: string } | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) {
+    return null;
+  }
+  
+  const mimeType = match[1];
+  const base64Data = match[2];
+  const buffer = Buffer.from(base64Data, "base64");
+  
+  return { buffer, mimeType };
+}
+
+/**
+ * Global storage instance (can be swapped for S3 in production)
+ */
+let storageInstance: StorageAdapter | null = null;
+
+export function initializeStorage(adapter?: StorageAdapter): void {
+  storageInstance = adapter || new LocalDiskAdapter();
+}
+
+export function getStorage(): StorageAdapter {
+  if (!storageInstance) {
+    // Auto-initialize with local disk adapter
+    initializeStorage();
+  }
+  return storageInstance!;
+}
