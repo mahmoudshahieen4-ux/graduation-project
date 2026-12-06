@@ -110,7 +110,7 @@
   - Do: replace the old storage with the repository layer, route by route (users → scans → reviews → conversations → notifications). One commit per route group.
   - Done when: all existing tests pass against the DB.
 
-- [ ] **2.3 Move files out of the database**
+- [x] **2.3 Move files out of the database**
   - Do: store scan images, PDFs, and verification documents in object storage (S3 / R2 / MinIO). Upload via presigned URL or multipart. Keep only `storageKey`, `mimeType`, `size` in the DB. Serve through short-lived signed URLs after an ownership check. Keep `validateImageUpload` magic-byte checks server-side.
   - Update the frontend so `imageUrl` is a signed URL (not base64). Keep a local-disk storage adapter for dev.
   - Done when: DB rows contain no base64; old rows are migrated by a one-time script.
@@ -738,7 +738,7 @@ The application is now production-ready from a security perspective! ??
 - ? Models TypeScript compilation passes
 - **Next**: Step 2.2 - Migrate data access layer to use new models
 
-### step 2.2 � 2025-12-05 � Migrated to new MongoDB models
+### step 2.2 � 2025-12-05 � Migrated to new MongoDB models
 
 - Removed all duplicate schema definitions from server.ts (200+ lines of old schemas)
 - Replaced with imports from `src/models/index.ts`
