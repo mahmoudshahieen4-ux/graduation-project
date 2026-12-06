@@ -66,6 +66,8 @@ const JWT_SECRET = resolveJwtSecret(process.env.JWT_SECRET, IS_PRODUCTION);
 // Step 1.7: Demo mode automatically disabled in production via resolveDemoEnabled()
 // Returns false when IS_PRODUCTION is true, regardless of ENABLE_DEMO env var
 const ENABLE_DEMO = resolveDemoEnabled(process.env.ENABLE_DEMO, IS_PRODUCTION);
+// Step 1.10: Privacy policy version for consent tracking
+const PRIVACY_POLICY_VERSION = "1.0.0";
 // T3.2: CORS whitelist - defaults to localhost for development
 const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(",").map(o => o.trim())
@@ -322,6 +324,8 @@ let specialties = [...defaultSpecialties];
 let notifications: any[] = [];
 let auditLogs: any[] = [];
 let doctorVerifications: any[] = [];
+// Step 1.10: Consent records for privacy compliance
+let consents: any[] = [];
 
 const specialtyKeyByLabel: Record<string, string> = {
   "القلب والأوعية الدموية": "cardiology",
@@ -1545,6 +1549,49 @@ app.get("/api/config", (req, res) => {
   });
 });
 
+// Step 1.10: Consent endpoints for privacy compliance
+app.post("/api/consent", requireAuth as any, async (req, res) => {
+  try {
+    const authUser = (req as any).authUser;
+    const { consentType = "ai_analysis", granted } = req.body;
+    
+    if (typeof granted !== "boolean") {
+      return res.status(400).json({ error: "يجب تحديد حالة الموافقة (granted: true/false)" });
+    }
+    
+    await recordConsent(req, authUser.id, consentType, granted);
+    await createAuditLog(req, authUser, granted ? "consent.grant" : "consent.revoke", "consent", consentType);
+    
+    res.json({ 
+      message: granted ? "تم تسجيل موافقتك بنجاح" : "تم سحب موافقتك",
+      consentType,
+      granted,
+      version: PRIVACY_POLICY_VERSION
+    });
+  } catch (error) {
+    console.error("Consent recording failed:", error);
+    res.status(500).json({ error: "فشل في تسجيل الموافقة" });
+  }
+});
+
+app.get("/api/consent", requireAuth as any, async (req, res) => {
+  try {
+    const authUser = (req as any).authUser;
+    const consentType = req.query.type as string || "ai_analysis";
+    
+    const hasConsent = await hasUserConsent(authUser.id, consentType);
+    
+    res.json({
+      hasConsent,
+      consentType,
+      version: PRIVACY_POLICY_VERSION
+    });
+  } catch (error) {
+    console.error("Consent check failed:", error);
+    res.status(500).json({ error: "فشل في التحقق من الموافقة" });
+  }
+});
+
 // Step 1.8: ICE servers endpoint - provides TURN credentials securely from server
 // This prevents TURN secrets from being embedded in the frontend bundle
 app.get("/api/calls/ice-servers", requireAuth as any, async (req, res) => {
@@ -1974,6 +2021,42 @@ async function auditChangeOrRespond(
       .json({ error: "تم تنفيذ العملية لكن تعذر حفظ سجل التدقيق." });
     return false;
   }
+}
+
+// Step 1.10: Consent management functions
+async function hasUserConsent(userId: string, consentType: string = "ai_analysis"): Promise<boolean> {
+  // Find the most recent consent record for this user and type
+  const userConsents = consents
+    .filter((c: any) => c.userId === userId && c.consentType === consentType)
+    .sort((a: any, b: any) => b.grantedAt.localeCompare(a.grantedAt));
+  
+  if (userConsents.length === 0) return false;
+  
+  const latest = userConsents[0];
+  // Check if consent is granted and not revoked
+  return latest.granted && !latest.revokedAt;
+}
+
+async function recordConsent(
+  req: express.Request,
+  userId: string,
+  consentType: string,
+  granted: boolean
+): Promise<void> {
+  const record = {
+    id: newId("consent"),
+    userId,
+    consentType,
+    granted,
+    version: PRIVACY_POLICY_VERSION,
+    ipAddress: req.ip,
+    userAgent: req.get("user-agent")?.slice(0, 256),
+    grantedAt: new Date().toISOString(),
+    revokedAt: granted ? undefined : new Date().toISOString(),
+  };
+  
+  consents.unshift(record);
+  // Note: In production with MongoDB, this would be persisted to database
 }
 
 app.get(
@@ -2930,6 +3013,16 @@ app.post("/api/diagnose", requireAuth as any, diagnoseLimiter, async (req, res) 
       .json({
         error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية إنشاء التشخيصات.",
       });
+  }
+
+  // Step 1.10: Check for AI analysis consent
+  const targetUserId = authUser.role === UserRole.PATIENT ? authUser.id : patientId;
+  if (targetUserId && !(await hasUserConsent(targetUserId, "ai_analysis"))) {
+    return res.status(403).json({
+      error: "يجب الموافقة على سياسة الخصوصية واستخدام الذكاء الاصطناعي قبل رفع الفحوصات.",
+      consentRequired: true,
+      consentType: "ai_analysis"
+    });
   }
 
   if (!patientId || !scanType || !imageUrl) {
