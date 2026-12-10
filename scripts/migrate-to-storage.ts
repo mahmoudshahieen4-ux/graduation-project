@@ -36,7 +36,7 @@ async function migrateMedicalScans() {
   const scans = await MedicalScanModel.find({
     imageUrl: { $exists: true, $ne: null },
     storageKey: { $exists: false },
-  });
+  } as any);
   
   console.log(`📊 Found ${scans.length} scans to migrate`);
   
@@ -75,7 +75,7 @@ async function migrateMedicalScans() {
       await storage.put(storageKey, buffer, mimeType);
       
       // Update scan document
-      await MedicalScanModel.updateOne(
+      await (MedicalScanModel as any).updateOne(
         { _id: scan._id },
         {
           $set: {
@@ -104,7 +104,7 @@ async function migrateDoctorVerifications() {
   // Find verifications with documents that have dataUrl but no storageKey
   const verifications = await DoctorVerificationModel.find({
     "documents.dataUrl": { $exists: true, $ne: null },
-  });
+  } as any);
   
   console.log(`📊 Found ${verifications.length} verifications to check`);
   
@@ -181,7 +181,7 @@ async function migrateDoctorVerifications() {
     
     // Update verification if any documents were migrated
     if (verificationChanged) {
-      await DoctorVerificationModel.updateOne(
+      await (DoctorVerificationModel as any).updateOne(
         { _id: verification._id },
         { $set: { documents: updatedDocuments } }
       );
@@ -205,7 +205,11 @@ async function main() {
       throw new Error("MONGODB_URI or MONGO_URI environment variable is required");
     }
     
-    await connectDatabase();
+    await connectDatabase(
+      mongoUri,
+      process.env.NODE_ENV === "production",
+      process.env.ENABLE_DEMO === "true",
+    );
     console.log("✅ Connected to MongoDB\n");
     
     // Migrate scans

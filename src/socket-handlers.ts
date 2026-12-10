@@ -1,5 +1,6 @@
 // Step 1.6: Improved Socket.IO event handlers with schema validation and rate limiting
 import type { Server as SocketIOServer, Socket } from "socket.io";
+import { z } from "zod";
 import {
   callInviteSchema,
   callSdpSchema,
@@ -78,7 +79,7 @@ export function checkRateLimit(
 export function validateCallEvent<T>(
   socket: Socket,
   payload: unknown,
-  schema: any,
+  schema: z.ZodType<T>,
   eventName: string
 ): T | null {
   // Rate limit check
@@ -91,7 +92,7 @@ export function validateCallEvent<T>(
   if (!validation.success) {
     socket.emit("call:error", {
       message: "بيانات المكالمة غير صالحة.",
-      errors: validation.error.errors,
+      errors: validation.error.issues,
     });
     return null;
   }

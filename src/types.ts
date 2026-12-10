@@ -89,6 +89,9 @@ export interface MedicalScan {
   approvalStatus?: "pending" | "approved" | "rejected";
   latestReview?: DiagnosisReview;
   diagnosisReviews?: DiagnosisReview[];
+  storageKey?: string;
+  mimeType?: string;
+  fileSize?: number;
 }
 
 export interface ChatMessage {

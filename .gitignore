@@ -7,4 +7,5 @@ coverage/
 .env*
 !.env.example
 data/
+.graduation-demo-data/
 tsconfig.tsbuildinfo

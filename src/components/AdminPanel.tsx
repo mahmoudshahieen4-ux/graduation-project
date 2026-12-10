@@ -10,6 +10,23 @@ interface AdminPanelProps {
   user: User;
 }
 
+const verificationDecisionLabels: Record<string, string> = {
+  submitted: "إرسال الطلب",
+  under_review: "بدء المراجعة",
+  approved: "اعتماد الطبيب",
+  rejected: "رفض الطلب",
+  more_info: "طلب معلومات إضافية",
+};
+
+const auditActionLabels: Record<string, string> = {
+  demo_login: "دخول تجريبي",
+  logout: "تسجيل الخروج",
+  "doctor.verification.submit": "إرسال طلب التوثيق",
+  "doctor.verification.approve": "اعتماد الطبيب",
+  "doctor.verification.reject": "رفض طلب التوثيق",
+  "doctor.verification.more_info": "طلب معلومات إضافية",
+};
+
 interface AuditLogRecord {
   id: string;
   actorName: string;
@@ -30,7 +47,7 @@ interface DoctorVerificationRequest {
   licenseNumber: string;
   professionalInfo: string;
   yearsOfExperience: number;
-  documents: Array<{ name: string; mimeType: string; dataUrl: string; uploadedAt: string }>;
+  documents: Array<{ name: string; category?: "doctorate" | "certification" | "syndicate_card"; mimeType: string; dataUrl?: string; storageKey?: string; uploadedAt: string }>;
   status: "pending" | "under_review" | "approved" | "rejected" | "more_info";
   reviewerName?: string;
   reviewerNote?: string;
@@ -57,77 +74,139 @@ interface AdminDoctor {
 
 export default function AdminPanel({ user }: AdminPanelProps) {
   const [usersList, setUsersList] = useState<User[]>([]);
+  const [usersCursor, setUsersCursor] = useState<string | null>(null);
+  const [usersHasMore, setUsersHasMore] = useState(false);
+  const [loadingMoreUsers, setLoadingMoreUsers] = useState(false);
   const [scansCount, setScansCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<AuditLogRecord[]>([]);
+  const [logsCursor, setLogsCursor] = useState<string | null>(null);
+  const [logsHasMore, setLogsHasMore] = useState(false);
+  const [loadingMoreLogs, setLoadingMoreLogs] = useState(false);
   const [logsError, setLogsError] = useState<string | null>(null);
   const [verificationRequests, setVerificationRequests] = useState<DoctorVerificationRequest[]>([]);
   const [verificationTotal, setVerificationTotal] = useState(0);
   const [verificationStatus, setVerificationStatus] = useState("all");
   const [verificationSearch, setVerificationSearch] = useState("");
+  const [verificationFrom, setVerificationFrom] = useState("");
+  const [verificationTo, setVerificationTo] = useState("");
   const [verificationPage, setVerificationPage] = useState(1);
+  const [verificationCursor, setVerificationCursor] = useState<string | null>(null);
+  const [verificationsHasMore, setVerificationsHasMore] = useState(false);
+  const [loadingMoreVerifications, setLoadingMoreVerifications] = useState(false);
   const [selectedVerification, setSelectedVerification] = useState<DoctorVerificationRequest | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [doctorAccounts, setDoctorAccounts] = useState<AdminDoctor[]>([]);
   const [doctorFilterStatus, setDoctorFilterStatus] = useState("pending");
+  const [doctorSearch, setDoctorSearch] = useState("");
+  const [doctorSpecialty, setDoctorSpecialty] = useState("");
+  const [doctorFrom, setDoctorFrom] = useState("");
+  const [doctorTo, setDoctorTo] = useState("");
+  const [doctorAccountsCursor, setDoctorAccountsCursor] = useState<string | null>(null);
+  const [doctorAccountsHasMore, setDoctorAccountsHasMore] = useState(false);
+  const [loadingMoreDoctors, setLoadingMoreDoctors] = useState(false);
   const [doctorAccountsError, setDoctorAccountsError] = useState<string | null>(null);
 
   // T2.10: Fetch stats from unified admin endpoint instead of hardcoding presets
-  const fetchUsers = () => {
-    setLoading(true);
-    
-    // Fetch patient list for user management UI
-    api.get("/api/patients")
-      .then(res => res.json())
-      .then(patList => {
-        setUsersList(patList);
-      })
-      .catch(err => console.error(err))
-      .finally(() => setLoading(false));
-
-    // Fetch aggregated stats from server
-    api.get("/api/admin/stats")
-      .then(res => res.json())
-      .then(stats => {
-        setScansCount(stats.scansCount);
-      })
-      .catch(err => console.error(err));
+  const fetchUsers = async (cursor?: string, append = false) => {
+    if (!append) setLoading(true);
+    const params = new URLSearchParams({ limit: "50", search: searchQuery });
+    if (cursor) params.set("cursor", cursor);
+    try {
+      const response = await api.get(`/api/patients?${params}`);
+      const data = await response.json();
+      const items = data.items || data;
+      setUsersList((current) => append ? [...current, ...items.filter((item: User) => !current.some((row) => row.id === item.id))] : items);
+      setUsersCursor(data.nextCursor || null);
+      setUsersHasMore(Boolean(data.hasMore));
+      if (!append) {
+        const statsResponse = await api.get("/api/admin/stats");
+        if (statsResponse.ok) setScansCount((await statsResponse.json()).scansCount);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      if (!append) setLoading(false);
+    }
   };
 
-  const fetchLogs = () => {
-    api.get("/api/audit-logs")
-      .then(async res => {
-        if (!res.ok) throw new Error("تعذر تحميل سجل التدقيق.");
-        return res.json();
-      })
-      .then((records: AuditLogRecord[]) => {
-        setLogs(records);
+  const fetchLogs = async (cursor?: string, append = false) => {
+    const params = new URLSearchParams({ limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    try {
+      const res = await api.get(`/api/audit-logs?${params}`);
+      if (!res.ok) throw new Error("تعذر تحميل سجل التدقيق.");
+      const data = await res.json();
+        const records: AuditLogRecord[] = data.items || data;
+        setLogs((current) => append ? [...current, ...records.filter((item) => !current.some((row) => row.id === item.id))] : records);
+        setLogsCursor(data.nextCursor || null);
+        setLogsHasMore(Boolean(data.hasMore));
         setLogsError(null);
-      })
-      .catch(err => setLogsError(err.message || "تعذر تحميل سجل التدقيق."));
+    } catch (err: any) {
+      setLogsError(err.message || "تعذر تحميل سجل التدقيق.");
+    }
   };
 
-  const fetchVerifications = async (page = verificationPage) => {
+  const loadMoreUsers = async () => {
+    if (!usersCursor || loadingMoreUsers) return;
+    setLoadingMoreUsers(true);
+    try { await fetchUsers(usersCursor, true); } finally { setLoadingMoreUsers(false); }
+  };
+
+  const loadMoreLogs = async () => {
+    if (!logsCursor || loadingMoreLogs) return;
+    setLoadingMoreLogs(true);
+    try { await fetchLogs(logsCursor, true); } finally { setLoadingMoreLogs(false); }
+  };
+
+  const fetchVerifications = async (page = 1, cursor?: string, append = false) => {
     const params = new URLSearchParams({
-      page: String(page),
-      pageSize: "10",
+      limit: "10",
       status: verificationStatus,
-      search: verificationSearch
+      search: verificationSearch,
+      from: verificationFrom,
+      to: verificationTo,
     });
+    if (cursor) params.set("cursor", cursor);
     const response = await api.get(`/api/admin/doctor-verifications?${params}`);
     if (!response.ok) throw new Error("تعذر تحميل طلبات التحقق.");
     const data = await response.json();
-    setVerificationRequests(data.requests);
+    setVerificationRequests((current) => append ? [...current, ...data.requests.filter((item: DoctorVerificationRequest) => !current.some((row) => row.id === item.id))] : data.requests);
     setVerificationTotal(data.total);
+    setVerificationPage(page);
+    setVerificationCursor(data.nextCursor || null);
+    setVerificationsHasMore(Boolean(data.hasMore));
   };
 
-  const fetchDoctorAccounts = async () => {
-    const response = await api.get(`/api/admin/doctors?status=${encodeURIComponent(doctorFilterStatus)}`);
+  const loadMoreVerifications = async () => {
+    if (!verificationCursor || loadingMoreVerifications) return;
+    setLoadingMoreVerifications(true);
+    try { await fetchVerifications(verificationPage + 1, verificationCursor, true); }
+    catch (error) { console.error(error); }
+    finally { setLoadingMoreVerifications(false); }
+  };
+
+  const fetchDoctorAccounts = async (cursor?: string, append = false) => {
+    const params = new URLSearchParams({ status: doctorFilterStatus, search: doctorSearch, specialty: doctorSpecialty, from: doctorFrom, to: doctorTo, limit: "20" });
+    if (cursor) params.set("cursor", cursor);
+    const response = await api.get(`/api/admin/doctors?${params}`);
     if (!response.ok) throw new Error("تعذر تحميل حسابات الأطباء.");
-    setDoctorAccounts(await response.json());
+    const data = await response.json();
+    const items: AdminDoctor[] = data.items || data;
+    setDoctorAccounts((current) => append ? [...current, ...items.filter((item) => !current.some((row) => row.id === item.id))] : items);
+    setDoctorAccountsCursor(data.nextCursor || null);
+    setDoctorAccountsHasMore(Boolean(data.hasMore));
     setDoctorAccountsError(null);
+  };
+
+  const loadMoreDoctors = async () => {
+    if (!doctorAccountsCursor || loadingMoreDoctors) return;
+    setLoadingMoreDoctors(true);
+    try { await fetchDoctorAccounts(doctorAccountsCursor, true); }
+    catch (error: any) { setDoctorAccountsError(error.message || "تعذر تحميل المزيد من الأطباء."); }
+    finally { setLoadingMoreDoctors(false); }
   };
 
   const updateDoctorStatus = async (doctor: AdminDoctor, status: "approved" | "rejected" | "suspended") => {
@@ -181,30 +260,35 @@ export default function AdminPanel({ user }: AdminPanelProps) {
     }
     const updated = await response.json();
     setSelectedVerification(updated);
-    await fetchVerifications(verificationPage);
+    await fetchVerifications(1);
     await fetchDoctorAccounts();
   };
 
   useEffect(() => {
-    fetchUsers();
     fetchLogs();
     fetchVerifications(1).catch(console.error);
     fetchDoctorAccounts().catch((error: Error) => setDoctorAccountsError(error.message));
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => fetchVerifications(verificationPage).catch(console.error), 250);
+    const timer = setTimeout(() => fetchUsers().catch(console.error), 250);
     return () => clearTimeout(timer);
-  }, [verificationStatus, verificationSearch, verificationPage]);
+  }, [searchQuery]);
 
   useEffect(() => {
-    fetchDoctorAccounts().catch((error: Error) => setDoctorAccountsError(error.message));
-  }, [doctorFilterStatus]);
+    const timer = setTimeout(() => fetchVerifications(1).catch(console.error), 250);
+    return () => clearTimeout(timer);
+  }, [verificationStatus, verificationSearch, verificationFrom, verificationTo]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => fetchDoctorAccounts().catch((error: Error) => setDoctorAccountsError(error.message)), 250);
+    return () => clearTimeout(timer);
+  }, [doctorFilterStatus, doctorSearch, doctorSpecialty, doctorFrom, doctorTo]);
 
   const handleRefresh = () => {
     fetchUsers();
     fetchLogs();
-    fetchVerifications(verificationPage).catch(console.error);
+    fetchVerifications(1).catch(console.error);
     fetchDoctorAccounts().catch((error: Error) => setDoctorAccountsError(error.message));
   };
 
@@ -222,11 +306,10 @@ export default function AdminPanel({ user }: AdminPanelProps) {
         <div className="absolute top-0 left-0 w-2.5 h-full bg-violet-600" />
         <div>
           <div className="flex items-center gap-2">
-            <span className="p-1 px-3 bg-violet-50 border border-violet-100 text-violet-600 rounded-full text-xs font-extrabold">بوابة المشرفين الكلية</span>
-            <span className="text-[10px] text-slate-400 font-mono">Node Administration Console v1.0</span>
+            <span className="p-1 px-3 bg-violet-50 border border-violet-100 text-violet-600 rounded-full text-xs font-extrabold">لوحة المشرف</span>
           </div>
-          <h2 className="text-xl font-black text-slate-800 mt-2">منصة إدارة خادم التشخيص والشبكات الطبية</h2>
-          <p className="text-sm text-slate-500 mt-1">مرحباً بك: <b className="text-slate-800">{user.name}</b> • مدير النظام والشبكات الطبية الذكية.</p>
+          <h2 className="text-xl font-black text-slate-800 mt-2">إدارة الأطباء ومراجعة التوثيق</h2>
+          <p className="text-sm text-slate-500 mt-1">مرحباً بك: <b className="text-slate-800">{user.name}</b> • راجع المستندات وأدر الحسابات الطبية.</p>
         </div>
         <button 
           onClick={handleRefresh}
@@ -243,6 +326,11 @@ export default function AdminPanel({ user }: AdminPanelProps) {
             <ShieldAlert className="w-5 h-5 text-violet-600" />
             <h3 className="font-extrabold text-slate-800 text-sm">إدارة اعتماد الأطباء</h3>
           </div>
+          <div className="flex gap-2">
+          <input value={doctorSearch} onChange={(event) => setDoctorSearch(event.target.value)} placeholder="ابحث عن طبيب..." className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs" />
+          <input value={doctorSpecialty} onChange={(event) => setDoctorSpecialty(event.target.value)} placeholder="التخصص" aria-label="تصفية حسب التخصص" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs w-24" />
+          <input type="date" value={doctorFrom} onChange={(event) => setDoctorFrom(event.target.value)} aria-label="من تاريخ تسجيل الطبيب" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs" />
+          <input type="date" value={doctorTo} onChange={(event) => setDoctorTo(event.target.value)} aria-label="إلى تاريخ تسجيل الطبيب" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs" />
           <select
             value={doctorFilterStatus}
             onChange={(event) => setDoctorFilterStatus(event.target.value)}
@@ -255,6 +343,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
             <option value="suspended">معلّقون</option>
             <option value="all">كل الأطباء</option>
           </select>
+          </div>
         </div>
         {doctorAccountsError && (
           <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-xl p-3">
@@ -357,6 +446,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
             </tbody>
           </table>
         </div>
+      {doctorAccountsHasMore && <button onClick={() => void loadMoreDoctors()} disabled={loadingMoreDoctors} className="px-4 py-2 rounded-lg bg-violet-50 text-violet-700 text-xs font-bold disabled:opacity-50">{loadingMoreDoctors ? "جارٍ التحميل..." : "تحميل المزيد من الأطباء"}</button>}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
@@ -375,6 +465,8 @@ export default function AdminPanel({ user }: AdminPanelProps) {
               placeholder="بحث بالاسم أو البريد أو الترخيص..."
               className="sm:w-72 bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs"
             />
+            <input type="date" value={verificationFrom} onChange={(event) => setVerificationFrom(event.target.value)} aria-label="طلبات التحقق من تاريخ" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs" />
+            <input type="date" value={verificationTo} onChange={(event) => setVerificationTo(event.target.value)} aria-label="طلبات التحقق إلى تاريخ" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs" />
             <select
               value={verificationStatus}
               onChange={(event) => { setVerificationStatus(event.target.value); setVerificationPage(1); }}
@@ -439,14 +531,10 @@ export default function AdminPanel({ user }: AdminPanelProps) {
           </table>
         </div>
 
-        <div className="flex items-center justify-between text-[11px] text-slate-500">
-          <span>الإجمالي: {verificationTotal}</span>
-          <div className="flex gap-2">
-            <button disabled={verificationPage <= 1} onClick={() => setVerificationPage(page => Math.max(1, page - 1))} className="px-3 py-1.5 border border-slate-200 rounded-lg disabled:opacity-40">السابق</button>
-            <span className="px-2 py-1.5">صفحة {verificationPage}</span>
-            <button disabled={verificationPage * 10 >= verificationTotal} onClick={() => setVerificationPage(page => page + 1)} className="px-3 py-1.5 border border-slate-200 rounded-lg disabled:opacity-40">التالي</button>
+          <div className="flex items-center justify-between text-[11px] text-slate-500">
+            <span>المعروض {verificationRequests.length} من {verificationTotal}</span>
+            {verificationsHasMore && <button disabled={loadingMoreVerifications} onClick={() => void loadMoreVerifications()} className="px-3 py-1.5 border border-violet-200 bg-violet-50 text-violet-700 rounded-lg disabled:opacity-40">{loadingMoreVerifications ? "جارٍ التحميل..." : "تحميل المزيد"}</button>}
           </div>
-        </div>
       </div>
 
       {/* METRIC SPECS GRID - Bento Grid Cards */}
@@ -454,10 +542,10 @@ export default function AdminPanel({ user }: AdminPanelProps) {
         
         <div className="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-slate-500 text-xs font-bold">حالة خادم التنبؤ</span>
+            <span className="text-slate-500 text-xs font-bold">حالة النظام</span>
             <span className="text-emerald-600 text-sm font-extrabold block mt-1.5 flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              متصل وطبيعي (94ms)
+              متصل
             </span>
           </div>
           <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl border border-emerald-100/40">
@@ -467,8 +555,8 @@ export default function AdminPanel({ user }: AdminPanelProps) {
 
         <div className="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-slate-500 text-xs font-bold">محرك الذكاء الاصطناعي</span>
-            <span className="text-teal-600 text-xs font-extrabold block mt-2">Gemini 3.5 Flash Model</span>
+            <span className="text-slate-500 text-xs font-bold">التحليل الذكي</span>
+            <span className="text-teal-600 text-xs font-extrabold block mt-2">تحليل أولي للفحوصات</span>
           </div>
           <div className="p-3 bg-teal-50 text-teal-600 rounded-2xl border border-teal-100/40">
             <Cpu className="w-6 h-6" />
@@ -518,8 +606,9 @@ export default function AdminPanel({ user }: AdminPanelProps) {
                 <h4 className="text-xs font-extrabold text-slate-700 mb-2">المستندات المرفوعة</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {selectedVerification.documents.map((document, index) => (
-                    <a key={index} href={document.dataUrl} download={document.name} className="border border-slate-200 rounded-xl p-3 text-xs text-violet-700 bg-violet-50/40">
-                      📄 {document.name}
+                    <a key={index} href={document.dataUrl || (document.storageKey ? `/api/storage/${encodeURIComponent(document.storageKey)}` : undefined)} target="_blank" rel="noreferrer" download={document.name} className="border border-slate-200 rounded-xl p-3 text-xs text-violet-700 bg-violet-50/40">
+                      <b className="block text-slate-700">{{ doctorate: "شهادة الدكتوراه", certification: "الشهادات المهنية", syndicate_card: "كارنيه النقابة" }[document.category || "certification"]}</b>
+                      <span className="block mt-1">📄 {document.name}</span>
                     </a>
                   ))}
                 </div>
@@ -531,7 +620,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
                   <div className="space-y-1.5">
                     {selectedVerification.decisions.map((decision, index) => (
                       <div key={index} className="text-[10px] bg-slate-50 border border-slate-100 rounded-lg p-2">
-                        <b>{decision.action}</b> — {decision.adminName || "النظام"} — {new Date(decision.createdAt).toLocaleString("ar-EG")}
+                        <b>{verificationDecisionLabels[decision.action] || decision.action}</b> — {decision.adminName || "النظام"} — {new Date(decision.createdAt).toLocaleString("ar-EG")}
                         {decision.reason && <span className="block text-rose-600 mt-1">السبب: {decision.reason}</span>}
                         {decision.note && <span className="block text-slate-500 mt-1">{decision.note}</span>}
                       </div>
@@ -625,14 +714,23 @@ export default function AdminPanel({ user }: AdminPanelProps) {
               </table>
             )}
           </div>
+          {usersHasMore && <button onClick={() => void loadMoreUsers()} disabled={loadingMoreUsers} className="mt-3 px-4 py-2 rounded-lg bg-violet-50 text-violet-700 text-xs font-bold disabled:opacity-50">{loadingMoreUsers ? "جارٍ التحميل..." : "تحميل المزيد من المرضى"}</button>}
         </div>
 
-        {/* SYSTEM AUDIT TELEMETRY LOGS */}
-        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
-          <h3 className="font-extrabold text-slate-800 text-sm border-b border-slate-100 pb-2.5 flex items-center gap-1.5">
+        {/* Optional administration activity details */}
+        <details className="bg-white border border-slate-200 rounded-3xl shadow-xs group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5 text-sm font-extrabold text-slate-700">
+            <span>سجل نشاط الإدارة</span>
+            <span className="text-[10px] font-semibold text-slate-400">تفاصيل إضافية</span>
+          </summary>
+          <div className="px-6 pb-6 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
             <Terminal className="w-4.5 h-4.5 text-violet-600" />
-            <span>سجل المعاملات والاتصال الفوري (Audit Logs)</span>
+            <span>الأحداث الأخيرة</span>
           </h3>
+          {logsHasMore && <button onClick={() => void loadMoreLogs()} disabled={loadingMoreLogs} className="text-[10px] font-bold text-violet-700 disabled:opacity-50">{loadingMoreLogs ? "جارٍ التحميل..." : "تحميل المزيد"}</button>}
+          </div>
 
           <div className="font-mono text-[10px] bg-slate-50 p-4 border border-slate-200 rounded-2xl h-72 overflow-y-auto space-y-2 text-slate-600 select-none">
             {logsError ? (
@@ -644,7 +742,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
                 <span className="text-violet-600 font-extrabold">
                   [{new Date(log.createdAt).toLocaleString()}]
                 </span>
-                <span className="font-bold shrink-0 text-amber-600">[{log.action}]</span>
+                <span className="font-bold shrink-0 text-amber-600">[{auditActionLabels[log.action] || log.action}]</span>
                 <span className="text-slate-650">
                   {log.actorName} ({log.actorRole}) — {log.entity} {log.entityId}
                 </span>
@@ -653,9 +751,10 @@ export default function AdminPanel({ user }: AdminPanelProps) {
           </div>
 
           <div className="p-3.5 bg-violet-50 border border-violet-100 rounded-2xl text-[10px] text-violet-600 leading-normal font-medium">
-            يعرض السجل الأحداث المسجلة فعلياً من واجهات النظام، بحد أقصى 100 حدث.
+            يعرض السجل أحدث الأحداث المسجلة، ويمكن تحميل المزيد عند الحاجة.
           </div>
-        </div>
+          </div>
+        </details>
 
       </div>
 

@@ -20,6 +20,7 @@ interface DoctorDashboardProps {
 
 interface VerificationDocument {
   name: string;
+  category: "doctorate" | "certification" | "syndicate_card";
   mimeType: string;
   dataUrl: string;
   uploadedAt: string;
@@ -59,15 +60,16 @@ interface ToastMsg {
 }
 
 // ---------- Simple "load more" windowing for long lists (no extra deps) ----------
-const SCANS_PAGE_SIZE = 8;
+const SCANS_API_PAGE_SIZE = 20;
 
 function getCurrentDiagnosis(scan: MedicalScan) {
   return scan.latestReview?.result || scan.result;
 }
 
 export default function DoctorDashboard({ user }: DoctorDashboardProps) {
-  const { notifications, unreadCount, loading: notifLoading, error: notifError, markAsRead, markAllAsRead, filteredNotifications } = useNotifications({ user });
+  const { notifications, unreadCount, loading: notifLoading, error: notifError, markAsRead, markAllAsRead, filteredNotifications, loadMoreNotifications, hasMore: hasMoreNotifications } = useNotifications({ user });
   const [showNotificationPanel, setShowNotificationPanel] = useState(false);
+  const [notificationPatientId, setNotificationPatientId] = useState<string | null>(null);
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [scans, setScans] = useState<MedicalScan[]>([]);
@@ -90,10 +92,16 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebouncedValue(searchInput, 300);
   const [severityFilter, setSeverityFilter] = useState<Severity | "ALL">("ALL");
+  const [specialtyFilter, setSpecialtyFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [showPatientRecord, setShowPatientRecord] = useState(false);
 
   // Pagination-style "virtualization" for large lists
-  const [visibleScansCount, setVisibleScansCount] = useState(SCANS_PAGE_SIZE);
+  const [scanCursor, setScanCursor] = useState<string | null>(null);
+  const [scansHasMore, setScansHasMore] = useState(false);
+  const [loadingMoreScans, setLoadingMoreScans] = useState(false);
   // Edit Diagnosis modal states
   const [editingScan, setEditingScan] = useState<MedicalScan | null>(null);
   const [editDiagnosis, setEditDiagnosis] = useState("");
@@ -130,8 +138,8 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       // Use allSettled so one failing endpoint doesn't blank out the whole dashboard
       const [statsRes, scansRes, patientsRes] = await Promise.allSettled([
         api.get("/api/dashboard/stats"),
-        api.get("/api/scans"),
-        api.get("/api/patients")
+        api.get(`/api/scans?${new URLSearchParams({ limit: String(SCANS_API_PAGE_SIZE), search: debouncedSearch, severity: severityFilter === "ALL" ? "" : severityFilter, patientId: selectedPatientId, specialty: specialtyFilter, status: statusFilter, from: fromDate, to: toDate })}`),
+        api.get("/api/patients?limit=100")
       ]);
 
       const problems: string[] = [];
@@ -143,13 +151,17 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       }
 
       if (scansRes.status === "fulfilled" && scansRes.value.ok) {
-        setScans(await scansRes.value.json());
+        const page = await scansRes.value.json();
+        setScans(page.items || page);
+        setScanCursor(page.nextCursor || null);
+        setScansHasMore(Boolean(page.hasMore));
       } else {
         problems.push("سجلات الفحوصات");
       }
 
       if (patientsRes.status === "fulfilled" && patientsRes.value.ok) {
-        setPatients(await patientsRes.value.json());
+        const page = await patientsRes.value.json();
+        setPatients(page.items || page);
       } else {
         problems.push("قائمة المرضى");
       }
@@ -167,7 +179,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [debouncedSearch, severityFilter, selectedPatientId, specialtyFilter, statusFilter, fromDate, toDate]);
 
   useEffect(() => {
     if (user.verificationStatus === "approved") {
@@ -189,10 +201,30 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
     loadVerification();
   }, [user.id]);
 
-  // Reset pagination when filters change
-  useEffect(() => {
-    setVisibleScansCount(SCANS_PAGE_SIZE);
-  }, [debouncedSearch, severityFilter, selectedPatientId]);
+  const loadMoreScans = async () => {
+    if (!scanCursor || loadingMoreScans) return;
+    setLoadingMoreScans(true);
+    try {
+      const params = new URLSearchParams({ limit: String(SCANS_API_PAGE_SIZE), cursor: scanCursor });
+      if (debouncedSearch) params.set("search", debouncedSearch);
+      if (severityFilter !== "ALL") params.set("severity", severityFilter);
+      if (selectedPatientId) params.set("patientId", selectedPatientId);
+      if (specialtyFilter) params.set("specialty", specialtyFilter);
+      if (statusFilter) params.set("status", statusFilter);
+      if (fromDate) params.set("from", fromDate);
+      if (toDate) params.set("to", toDate);
+      const response = await api.get(`/api/scans?${params}`);
+      if (!response.ok) throw new Error("تعذر تحميل المزيد من الفحوصات.");
+      const page = await response.json();
+      setScans((current) => [...current, ...(page.items || [])]);
+      setScanCursor(page.nextCursor || null);
+      setScansHasMore(Boolean(page.hasMore));
+    } catch (loadError: any) {
+      setError(loadError.message || "تعذر تحميل المزيد من الفحوصات.");
+    } finally {
+      setLoadingMoreScans(false);
+    }
+  };
 
   // ----- Delete flow (accessible confirm modal instead of window.confirm) -----
   const requestDeleteScan = (id: string) => setPendingDeleteId(id);
@@ -304,11 +336,11 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       ].filter(Boolean).join(" ").toLowerCase();
       return haystack.includes(term);
     });
-  }, [scans, debouncedSearch, severityFilter, selectedPatientId]);
+  }, [scans, debouncedSearch, severityFilter, selectedPatientId, specialtyFilter, statusFilter]);
 
-  const visibleScans = filteredScans.slice(0, visibleScansCount);
+  const visibleScans = filteredScans;
 
-  const handleVerificationDocuments = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVerificationDocuments = (event: React.ChangeEvent<HTMLInputElement>, category: VerificationDocument["category"]) => {
     const files = Array.from(event.target.files || []);
     if (files.length === 0) return;
     if (files.length > 5) {
@@ -327,6 +359,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       const reader = new FileReader();
       reader.onload = () => resolve({
         name: file.name,
+        category,
         mimeType: file.type,
         dataUrl: String(reader.result),
         uploadedAt: new Date().toISOString()
@@ -334,14 +367,18 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       reader.onerror = () => reject(new Error("تعذر قراءة المستند."));
       reader.readAsDataURL(file);
     }))).then(documents => {
-      setVerificationDocuments(documents);
+      setVerificationDocuments((current) => [
+        ...current.filter((document) => document.category !== category),
+        ...documents,
+      ]);
       setVerificationMessage(null);
     }).catch((error: Error) => setVerificationMessage(error.message));
   };
 
   const submitVerification = async () => {
-    if (!verificationLicense.trim() || !verificationInfo.trim() || verificationDocuments.length === 0) {
-      setVerificationMessage("أكمل رقم الترخيص والبيانات المهنية وارفع مستنداً واحداً على الأقل.");
+    const categories = new Set(verificationDocuments.map((document) => document.category));
+    if (!verificationLicense.trim() || !verificationInfo.trim() || !["doctorate", "certification", "syndicate_card"].every((category) => categories.has(category as VerificationDocument["category"]))) {
+      setVerificationMessage("أكمل رقم الترخيص والبيانات المهنية وارفع شهادة الدكتوراه والشهادات المهنية وكارنيه النقابة.");
       return;
     }
     setVerificationSubmitting(true);
@@ -407,16 +444,14 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
         ))}
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
-        {user.verificationStatus !== "approved" && (
-          <p role="status" className="text-xs leading-relaxed text-amber-800 bg-amber-50 border border-amber-100 rounded-xl p-3">
+      {user.verificationStatus !== "approved" && <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
+        <p role="status" className="text-xs leading-relaxed text-amber-800 bg-amber-50 border border-amber-100 rounded-xl p-3">
             {user.verificationStatus === "rejected"
               ? "تم رفض اعتماد حسابك. راجع سبب الرفض أدناه أو حدّث مستنداتك. لن تتمكن من الوصول إلى بيانات المرضى."
               : user.verificationStatus === "suspended"
                 ? "حسابك الطبي معلّق مؤقتاً. تواصل مع الإدارة لإعادة التفعيل. لن تتمكن من الوصول إلى بيانات المرضى."
                 : "اعتماد الإدارة مطلوب قبل الوصول إلى بيانات المرضى أو المحادثات أو المكالمات. يمكنك متابعة حالة التحقق وتحديث بيانات ملفك فقط."}
-          </p>
-        )}
+        </p>
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
@@ -441,8 +476,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
           )}
         </div>
 
-        {user.verificationStatus !== "approved" &&
-          (!verificationRequest || verificationRequest.status === "more_info" || verificationRequest.status === "rejected") && (
+        {(!verificationRequest || verificationRequest.status === "more_info" || verificationRequest.status === "rejected") && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1.5">رقم الترخيص المهني *</label>
@@ -457,11 +491,27 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
               <textarea value={verificationInfo} onChange={(event) => setVerificationInfo(event.target.value)} className="w-full min-h-24 border border-slate-200 rounded-xl px-3 py-2.5 text-xs resize-y" placeholder="الدرجة العلمية، جهة العمل، خبرات التخصص..." />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">مستندات التحقق (PDF أو JPG أو PNG) *</label>
-              <input type="file" multiple accept=".pdf,image/jpeg,image/png" onChange={handleVerificationDocuments} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
-              {verificationDocuments.length > 0 && (
-                <p className="text-[10px] text-emerald-600 mt-2">تم تجهيز {verificationDocuments.length} مستند للإرسال.</p>
-              )}
+              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">مستندات التحقق المطلوبة (PDF أو JPG أو PNG) *</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(["doctorate", "certification", "syndicate_card"] as const).map((category) => {
+                  const labels = { doctorate: "شهادة الدكتوراه", certification: "الشهادات المهنية", syndicate_card: "كارنيه النقابة" };
+                  const hasDocument = verificationDocuments.some((document) => document.category === category);
+                  const categoryDocuments = verificationDocuments.filter((document) => document.category === category);
+                  return <div key={category} className="space-y-1.5">
+                    <label htmlFor={`verification-doc-${category}`} className="block text-xs font-bold text-slate-700">{labels[category]} *</label>
+                    <div className="relative flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
+                      <input id={`verification-doc-${category}`} type="file" multiple accept=".pdf,image/jpeg,image/png" aria-label={`إرفاق ${labels[category]}`} onChange={(event) => handleVerificationDocuments(event, category)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                      <span className="min-w-0 truncate text-[11px] text-slate-500" title={categoryDocuments.map((document) => document.name).join("، ")}>
+                        {categoryDocuments.length ? categoryDocuments.map((document) => document.name).join("، ") : "لم يتم اختيار ملف"}
+                      </span>
+                      <span className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-bold text-blue-700 shadow-sm">اختيار ملف</span>
+                    </div>
+                    <span className={`block text-[10px] ${hasDocument ? "text-emerald-600" : "text-amber-700"}`}>
+                      {hasDocument ? `${categoryDocuments.length} مستند مرفق` : "PDF أو JPG أو PNG"}
+                    </span>
+                  </div>;
+                })}
+              </div>
             </div>
           </div>
         )}
@@ -473,8 +523,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
           <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl p-3">ملاحظة المراجع: {verificationRequest.reviewerNote}</p>
         )}
         {verificationMessage && <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl p-3">{verificationMessage}</p>}
-        {user.verificationStatus !== "approved" &&
-          (!verificationRequest || verificationRequest.status === "more_info" || verificationRequest.status === "rejected") && (
+        {(!verificationRequest || verificationRequest.status === "more_info" || verificationRequest.status === "rejected") && (
           <button
             onClick={submitVerification}
             disabled={verificationSubmitting}
@@ -483,17 +532,16 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
             {verificationSubmitting ? "جارٍ الإرسال..." : verificationRequest?.status === "more_info" ? "إعادة إرسال الطلب" : "إرسال طلب التحقق"}
           </button>
         )}
-      </div>
+      </div>}
 
       {user.verificationStatus === "approved" && (
       <>
       {/* Top Welcome Title block - Bento Style Banner */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 relative overflow-hidden flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
-        <div className="absolute top-0 left-0 w-2.5 h-full bg-blue-600" aria-hidden="true" />
+      <div className="bg-white border border-slate-200 rounded-3xl p-6 relative overflow-visible flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+        <div className="absolute top-0 left-0 w-2.5 h-full rounded-l-3xl bg-blue-600" aria-hidden="true" />
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="p-1 px-3 bg-blue-50 border border-blue-100 text-blue-600 rounded-full text-xs font-extrabold">بوابة الأطباء المعتمدة</span>
-            <span className="text-[10px] text-slate-400 font-mono">Clinical Verification Panel v3.5</span>
+            <span className="p-1 px-3 bg-blue-50 border border-blue-100 text-blue-600 rounded-full text-xs font-extrabold">لوحة الطبيب</span>
           </div>
           <h2 className="text-xl font-black text-slate-800 mt-2">لوحة تحكم الطبيب المعالج والتحليلات الإحصائية</h2>
           <p className="text-sm text-slate-500 mt-1">مرحباً بك دكتور: <b className="text-slate-800">{user.name}</b> • {user.specialty} • تجد أدناه تحليلات المرضى والإجازات الطبية للأشعة.</p>
@@ -501,7 +549,34 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
           unreadCount={unreadCount}
           showPanel={showNotificationPanel}
           setShowPanel={setShowNotificationPanel}
-          onNotificationSelect={() => setShowNotificationPanel(false)}
+          notifications={filteredNotifications()}
+          onMarkAsRead={(id) => { void markAsRead(id); }}
+          onMarkAllAsRead={() => { void markAllAsRead(); }}
+          onLoadMore={() => { void loadMoreNotifications(); }}
+          hasMore={hasMoreNotifications}
+          onNotificationSelect={async (notification) => {
+            setShowNotificationPanel(false);
+            if (notification.type === "message" && notification.relatedId) setNotificationPatientId(notification.relatedId);
+            if ((notification.relatedEntity === "examination" || notification.type === "assignment" || notification.type === "upload") && notification.relatedId) {
+              let scan = scans.find((item) => item.id === notification.relatedId);
+              if (!scan) {
+                try {
+                  const params = new URLSearchParams({ search: notification.relatedId, limit: "1" });
+                  const response = await api.get(`/api/scans?${params}`);
+                  if (response.ok) {
+                    const page = await response.json();
+                    scan = (page.items || []).find((item: MedicalScan) => item.id === notification.relatedId);
+                  }
+                } catch (openError) {
+                  console.error("تعذر فتح الفحص المرتبط بالإشعار:", openError);
+                }
+              }
+              if (scan) {
+                setScans((current) => [scan!, ...current.filter((item) => item.id !== scan!.id)]);
+                handleOpenEditModal(scan);
+              }
+            }
+          }}
         /></div>
 
         {/* Last updated + manual refresh */}
@@ -665,7 +740,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
             <p className="text-[10px] text-slate-400 mt-1">اختر مريضاً لعرض كل فحوصاته السابقة والحالية.</p>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 w-full md:w-auto">
             <select
               value={selectedPatientId}
               onChange={(event) => setSelectedPatientId(event.target.value)}
@@ -726,6 +801,12 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
               <option value={Severity.MILD}>خفيف</option>
               <option value={Severity.NORMAL}>سليم</option>
             </select>
+            <input value={specialtyFilter} onChange={(event) => setSpecialtyFilter(event.target.value)} placeholder="التخصص" aria-label="تصفية حسب التخصص" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-700 w-full sm:w-28" />
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="تصفية حسب حالة الفحص" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-700">
+              <option value="">كل الحالات</option><option value="pending">بانتظار المراجعة</option><option value="completed">مكتمل</option><option value="approved">معتمد</option><option value="rejected">مرفوض</option>
+            </select>
+            <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} aria-label="من تاريخ" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs text-slate-700" />
+            <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} aria-label="إلى تاريخ" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs text-slate-700" />
           </div>
         </div>
 
@@ -805,14 +886,15 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
             </div>
 
             {/* Load more (keeps large tables fast to render) */}
-            {visibleScansCount < filteredScans.length && (
+            {scansHasMore && (
               <div className="flex justify-center pt-2">
                 <button
-                  onClick={() => setVisibleScansCount(c => c + SCANS_PAGE_SIZE)}
-                  className="flex items-center gap-1.5 text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-xl px-4 py-2 transition-colors cursor-pointer"
+                  onClick={() => void loadMoreScans()}
+                  disabled={loadingMoreScans}
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-xl px-4 py-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>عرض المزيد ({filteredScans.length - visibleScansCount} متبقي)</span>
+                  <span>{loadingMoreScans ? "جارٍ التحميل..." : "عرض المزيد من الفحوصات"}</span>
                 </button>
               </div>
             )}
@@ -1044,7 +1126,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       )}
 
       {/* FLOATING MESSENGER-STYLE CHAT WIDGET */}
-      <ChatWidget doctorId={user.id} doctorName={user.name} patients={patients} />
+      <ChatWidget doctorId={user.id} doctorName={user.name} patients={patients} openPatientId={notificationPatientId} onOpenPatientHandled={() => setNotificationPatientId(null)} />
       </>
       )}
 

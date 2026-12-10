@@ -115,11 +115,11 @@
   - Update the frontend so `imageUrl` is a signed URL (not base64). Keep a local-disk storage adapter for dev.
   - Done when: DB rows contain no base64; old rows are migrated by a one-time script.
 
-- [ ] **2.4 Pagination and filters**
+- [x] **2.4 Pagination and filters**
   - Do: cursor pagination on `GET /api/scans`, `/api/patients`, `/api/conversations`, `/api/notifications`, admin lists. Filters: severity, specialty, status, search term, date range. Update `DoctorDashboard.tsx` and `AdminPanel.tsx` to use "load more"/pages instead of loading everything.
   - Done when: with 10k scans the dashboard loads the first page in under 1s locally.
 
-- [ ] **2.5 Backups and migrations policy**
+- [~] **2.5 Backups and migrations policy (deferred for graduation demo)**
   - Do: document backup/restore commands in `docs/OPERATIONS.md`.
   - Done when: a restore was tested on a scratch DB.
 
@@ -182,6 +182,25 @@
   - Files: `PatientDoctorChat.tsx`, `ChatWidget.tsx`, server.
   - Do: server emits `message:new` to both participants' rooms after saving. Clients listen to it and append. Keep one slow fallback poll (e.g. 60s) only when the socket is disconnected. Mark-as-read via socket event with ownership check.
   - Done when: no 10s interval remains while the socket is connected (check network tab / test).
+
+### Feature C — Doctor verification, two-way messaging, and notification UX
+
+- [x] **3C.1 Structured doctor credentials on first verification**
+  - Files: `src/components/DoctorDashboard.tsx`, `server.ts`, `src/models/index.ts`.
+  - Do: require a doctorate certificate, professional certificates, and a medical syndicate card; label each uploaded document by category and validate required categories server-side before submitting the first verification request.
+  - Done when: a doctor cannot submit an incomplete packet and the stored request preserves each document's category.
+- [x] **3C.2 Admin request details and decision flow**
+  - Files: `src/components/AdminPanel.tsx`.
+  - Do: expand a selected request to show the doctor's profile, license, experience, qualifications, categorized documents, and decision history; keep accept/reject and request-more-info actions available with a required reason/note.
+  - Done when: an admin can review every credential from the request details and record a decision.
+- [x] **3C.3 Two-way message notifications**
+  - Files: chat API in `server.ts`, `src/hooks/useNotifications.ts`, notification bells.
+  - Do: notify the patient when a doctor sends a message and the doctor when a patient sends one; deliver the saved message to both participants over their authenticated Socket.IO rooms and deduplicate UI events.
+  - Done when: each recipient sees a live bell update and the notification links to the relevant conversation.
+- [x] **3C.4 Analysis alerts and notification presentation**
+  - Files: `server.ts`, `src/hooks/useNotifications.ts`, patient/doctor notification bells.
+  - Do: ensure scan upload/analysis alerts reach the responsible doctor and patient; support message, analysis, and verification notification types with clear Arabic labels/icons and actionable clicks.
+  - Done when: patient and doctor see the correct alert immediately and can open the related record.
 
 ---
 
@@ -749,3 +768,45 @@ The application is now production-ready from a security perspective! ??
 - Database connection now creates all indexes automatically on startup
 - ? TypeScript compilation succeeds (only pre-existing socket validation errors remain)
 - **Next**: Step 2.3 - Move files out of database (object storage for images)
+
+### step 3C — 2026-12-09 — Doctor verification and notifications
+
+- Added categorized doctorate, professional certificate, and syndicate card uploads; the server now rejects incomplete verification packets.
+- The admin request details show each credential category; two-way notification delivery, live chat, and scan navigation are implemented but remain unchecked until the full flows are verified.
+- Type checking ran and reported existing errors in storage migration, socket typing, and missing Vitest packages; the notification-hook error found during that run was corrected. No tests were run.
+
+### step 2.4 — 2026-12-09 — Cursor pagination and list filters (completed)
+
+- Added cursor pagination and server-side search/status/specialty/date filters to scans, patients, conversations, notifications, audit logs, and admin doctor/verification lists; updated the dashboard and admin/chat/history views to load additional pages.
+- Added compound MongoDB indexes for scan, notification, audit-log, and verification cursor sort orders; the existing startup index creation applies them on database connection.
+- MongoDB dashboard statistics now use counts and aggregation pipelines rather than fetching all scan documents. A local isolated benchmark with 10,004 scans returned a 20-row first page; across seven measured requests after warm-up, scan-page median/p95 was 22/26.1 ms, dashboard-statistics median/p95 was 152.2/190.1 ms, and the combined two-request dashboard path median/p95 was 173/251.8 ms (under the 1 s target).
+- The benchmark used the app's in-memory demo backend because no local MongoDB service was available; it did not exercise MongoDB query plans. `npm run build` passes after adding the missing `cookie-parser` runtime dependency. `npm run lint` still reports existing migration/storage/socket typing errors and missing Vitest types. No test suite was run.
+
+### step 2.5 — 2026-12-09 — Backup and migration operations (deferred for graduation demo)
+
+- Added `docs/OPERATIONS.md` with compressed archive backup commands, safe namespace remapping to an empty scratch database, restore verification, and migration/rollback policy.
+- The restore acceptance check remains pending because this environment has no local MongoDB server or MongoDB Database Tools; the configured Mongo endpoint is non-local and was not modified. This is a production-readiness item and does not block the graduation demo.
+
+### Demo readiness — 2026-12-09
+
+- The app opens on `http://localhost:3000`; the earlier blank page on port 4381 was caused by that port not being in the default CORS allowlist.
+- Local API smoke checks covered doctor approval, patient-to-doctor and doctor-to-patient messages, and a completed analysis alert.
+- Added `npm run demo` to start a clean local demo without MongoDB, and `npm run demo -- --reset` to reset only its ignored `.graduation-demo-data` folder.
+- Added clearly labeled sample PNGs for the doctorate, professional certificates, and syndicate card so the first-login verification flow can be shown without real credentials.
+- Manually completed the doctor verification flow in the browser: uploaded all three sample categories, reviewed the request and decision history as admin, and approved it. Both patient and doctor notification panels open visibly.
+- Removed internal version/model labels, duplicate verification instructions for approved doctors, the patient report watermark, and the raw English suffix in the seeded normal scan diagnosis. The README now focuses on local demo setup and the presentation flow.
+- Added 50 fictional, locally seeded doctor profiles across 25 specialties and expanded canonical specialty matching to cover the specialties already shown by the app. Patient chat now filters by specialty, selects only a matching doctor, and securely links the chosen doctor to that patient's account so chat authorization works; the scan specialty menu now covers the full specialty map.
+- Demo doctors are synthetic and exist only in the local non-production seed. The expanded specialty selector and doctor selection route were added for presentation readiness; production data is unchanged.
+
+### Notification and upload flow — 2026-12-10
+
+- Verified live Socket.IO message notifications in both directions: patient → doctor and doctor → patient. Patient notifications retain the doctor's ID so opening one selects the right conversation; doctor notifications open the related patient chat.
+- Notification links now fetch older scans when the related record is outside the visible page. Analysis notifications go to the patient and the approved assigned doctor whose specialty matches the scan; notification list merging preserves live events during a refresh.
+- Fixed the scan upload storage parser collision: uploaded data now decodes to a Buffer before local/object storage. Verified a sample scan upload returns HTTP 201, the assigned doctor receives its live alert, and the scan can be loaded back with its image URL.
+- `npm run build` passes. `npm run lint` still reports existing migration-script, Socket.IO event typing, dashboard verification-status typing, and missing Vitest package errors; none originate in the files added for this flow.
+
+### TypeScript cleanup — 2026-12-10
+
+- Fixed the migration script's model query typing and supplied the connection settings its database helper requires. Simplified the doctor's verification-state JSX guards and typed the validated Socket.IO call payloads; call forwarding now uses only schema-validated SDP and ICE data.
+- Fixed the object-storage parser import collision and gave stored scans their storage metadata types in the prior upload-flow change.
+- `npm run lint` now passes for application code. Test sources are excluded from this typecheck because the repository has no Vitest dependency; tests were not run. `npm run build` also passes, with the existing large doctor-dashboard bundle warning.

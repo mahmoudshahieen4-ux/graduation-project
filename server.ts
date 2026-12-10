@@ -47,7 +47,7 @@ import {
   getStorage, 
   generateStorageKey, 
   getExtensionFromMimeType, 
-  parseDataUrl 
+  parseDataUrl as parseStoredDataUrl
 } from "./src/storage";
 import {
   sendMessageSchema,
@@ -385,6 +385,78 @@ const specialtyKeyByLabel: Record<string, string> = {
   "طب القلب": "cardiology",
 };
 
+// Fictional, pre-approved doctors make the local graduation demo feel populated.
+// These records are only added to the non-production in-memory seed.
+const demoDoctorProfiles: Array<{ name: string; specialty: string; specialtyLabel: string }> = [
+  { name: "د. منى عبدالسلام", specialty: "cardiology", specialtyLabel: "أمراض القلب" },
+  { name: "د. شريف منصور", specialty: "cardiology", specialtyLabel: "أمراض القلب" },
+  { name: "د. ياسمين فؤاد", specialty: "neurology", specialtyLabel: "الأمراض العصبية" },
+  { name: "د. حسام الدين علي", specialty: "neurology", specialtyLabel: "الأمراض العصبية" },
+  { name: "د. ندى يوسف", specialty: "dermatology", specialtyLabel: "الأمراض الجلدية" },
+  { name: "د. كريم عادل", specialty: "dermatology", specialtyLabel: "الأمراض الجلدية" },
+  { name: "د. هبة محمود", specialty: "pediatrics", specialtyLabel: "طب الأطفال" },
+  { name: "د. أحمد صبري", specialty: "pediatrics", specialtyLabel: "طب الأطفال" },
+  { name: "د. مصطفى سامح", specialty: "orthopedics", specialtyLabel: "جراحة العظام" },
+  { name: "د. رانيا كمال", specialty: "orthopedics", specialtyLabel: "جراحة العظام" },
+  { name: "د. نهى إبراهيم", specialty: "radiology", specialtyLabel: "الأشعة" },
+  { name: "د. عمرو جلال", specialty: "radiology", specialtyLabel: "الأشعة" },
+  { name: "د. إسلام ناصر", specialty: "oncology", specialtyLabel: "الأورام" },
+  { name: "د. مريم حمدي", specialty: "oncology", specialtyLabel: "الأورام" },
+  { name: "د. سارة كمال", specialty: "gastroenterology", specialtyLabel: "الجهاز الهضمي" },
+  { name: "د. وائل فتحي", specialty: "gastroenterology", specialtyLabel: "الجهاز الهضمي" },
+  { name: "د. فادي عاطف", specialty: "nephrology", specialtyLabel: "أمراض الكلى" },
+  { name: "د. منال سمير", specialty: "nephrology", specialtyLabel: "أمراض الكلى" },
+  { name: "د. أحمد إبراهيم", specialty: "pulmonology", specialtyLabel: "أمراض الصدر والرئة" },
+  { name: "د. شيماء خالد", specialty: "pulmonology", specialtyLabel: "أمراض الصدر والرئة" },
+  { name: "د. تامر سعيد", specialty: "endocrinology", specialtyLabel: "الغدد الصماء والسكري" },
+  { name: "د. إيمان رجب", specialty: "endocrinology", specialtyLabel: "الغدد الصماء والسكري" },
+  { name: "د. خالد نبيل", specialty: "hematology", specialtyLabel: "أمراض الدم" },
+  { name: "د. مي عادل", specialty: "hematology", specialtyLabel: "أمراض الدم" },
+  { name: "د. شادي فوزي", specialty: "rheumatology", specialtyLabel: "الروماتيزم والمفاصل" },
+  { name: "د. ريهام أشرف", specialty: "rheumatology", specialtyLabel: "الروماتيزم والمفاصل" },
+  { name: "د. خالد مصطفى", specialty: "urology", specialtyLabel: "المسالك البولية" },
+  { name: "د. نجلاء رامي", specialty: "urology", specialtyLabel: "المسالك البولية" },
+  { name: "د. آية طارق", specialty: "general", specialtyLabel: "طب عام" },
+  { name: "د. محمود رأفت", specialty: "general", specialtyLabel: "طب عام" },
+  { name: "د. رشا شوقي", specialty: "ophthalmology", specialtyLabel: "طب وجراحة العيون" },
+  { name: "د. أحمد زكي", specialty: "ophthalmology", specialtyLabel: "طب وجراحة العيون" },
+  { name: "د. علا السيد", specialty: "internal-medicine", specialtyLabel: "الباطنة العامة" },
+  { name: "د. حسني فؤاد", specialty: "internal-medicine", specialtyLabel: "الباطنة العامة" },
+  { name: "د. وليد حمدان", specialty: "general-surgery", specialtyLabel: "الجراحة العامة" },
+  { name: "د. داليا شريف", specialty: "general-surgery", specialtyLabel: "الجراحة العامة" },
+  { name: "د. منى أشرف", specialty: "psychiatry", specialtyLabel: "الطب النفسي" },
+  { name: "د. أحمد سليم", specialty: "psychiatry", specialtyLabel: "الطب النفسي" },
+  { name: "د. سيف طارق", specialty: "dentistry", specialtyLabel: "طب الأسنان" },
+  { name: "د. نانسي مجدي", specialty: "dentistry", specialtyLabel: "طب الأسنان" },
+  { name: "د. مينا عاطف", specialty: "ent", specialtyLabel: "الأنف والأذن والحنجرة" },
+  { name: "د. رانيا أسامة", specialty: "ent", specialtyLabel: "الأنف والأذن والحنجرة" },
+  { name: "د. مروة جمال", specialty: "gynecology", specialtyLabel: "النساء والتوليد" },
+  { name: "د. باسم فريد", specialty: "gynecology", specialtyLabel: "النساء والتوليد" },
+  { name: "د. نادر أمين", specialty: "emergency", specialtyLabel: "طب الطوارئ" },
+  { name: "د. إسراء حاتم", specialty: "emergency", specialtyLabel: "طب الطوارئ" },
+  { name: "د. شريف عطية", specialty: "family-medicine", specialtyLabel: "طب الأسرة" },
+  { name: "د. سلمى يحيى", specialty: "family-medicine", specialtyLabel: "طب الأسرة" },
+  { name: "د. فاطمة سيد", specialty: "infectious-diseases", specialtyLabel: "الأمراض المعدية" },
+  { name: "د. أشرف عبدالعزيز", specialty: "infectious-diseases", specialtyLabel: "الأمراض المعدية" },
+];
+const demoDoctors = demoDoctorProfiles.map((doctor, index) => ({
+  id: `demo-doc-${String(index + 1).padStart(2, "0")}`,
+  email: `doctor${String(index + 1).padStart(2, "0")}@demo.test`,
+  name: doctor.name,
+  role: UserRole.DOCTOR,
+  specialty: doctor.specialty,
+  specialtyLabel: doctor.specialtyLabel,
+  verificationStatus: "approved" as const,
+  reviewedBy: "admin-1",
+  reviewedByName: "م. كريم مصطفى",
+  reviewedAt: "2026-01-10T10:00:00.000Z",
+  approvedAt: "2026-01-10T10:00:00.000Z",
+  phone: `010${String(10000000 + index).slice(-8)}`,
+  qualifications: "دكتوراه في التخصص الطبي",
+  certifications: ["شهادة تخصص مهني", "عضوية نقابة الأطباء"],
+  avatarUrl: `https://i.pravatar.cc/120?img=${(index % 70) + 1}`,
+}));
+
 const users: User[] = IS_PRODUCTION
   ? []
   : [
@@ -399,6 +471,7 @@ const users: User[] = IS_PRODUCTION
         verificationStatus: "pending",
         phone: "01002345678",
       },
+      ...demoDoctors,
       {
         id: "pat-1",
         email: "patient@medical.ai",
@@ -409,7 +482,7 @@ const users: User[] = IS_PRODUCTION
         age: 24,
         gender: "ذكر",
         phone: "01223456789",
-        assignedDoctorIds: ["doc-1"],
+        assignedDoctorIds: ["demo-doc-03", "demo-doc-19"],
       },
       {
         id: "pat-2",
@@ -421,7 +494,7 @@ const users: User[] = IS_PRODUCTION
         age: 35,
         gender: "أنثى",
         phone: "01119876543",
-        assignedDoctorIds: ["doc-1"],
+        assignedDoctorIds: ["demo-doc-41", "demo-doc-01"],
       },
       {
         id: "pat-3",
@@ -433,7 +506,7 @@ const users: User[] = IS_PRODUCTION
         age: 62,
         gender: "ذكر",
         phone: "01554321098",
-        assignedDoctorIds: ["doc-1"],
+        assignedDoctorIds: ["demo-doc-20", "demo-doc-02"],
       },
       {
         id: "admin-1",
@@ -557,7 +630,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
         imageUrl:
           "https://images.unsplash.com/photo-1559757175-5700dde675bc?q=80&w=300&auto=format&fit=crop",
         result: {
-          diagnosis: "رئتان سليمتان تماماً (Normal Chest Findings)",
+          diagnosis: "رئتان سليمتان تماماً",
           confidence: 98,
           normalConfidence: 98,
           reportArabic:
@@ -1005,6 +1078,51 @@ async function findAssignedPatients(authUser: any): Promise<any[]> {
         if (IS_PRODUCTION && DEMO_USER_IDS.has(user.id)) return false;
         return canAccessPatient(authUser, user as any);
       });
+}
+
+type ListCursor = { sortValue: string; id: string };
+
+function readListCursor(value: unknown): ListCursor | null {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+    if (typeof parsed.sortValue !== "string" || typeof parsed.id !== "string") return null;
+    return { sortValue: parsed.sortValue, id: parsed.id };
+  } catch {
+    return null;
+  }
+}
+
+function makeListCursor(sortValue: string, id: string): string {
+  return Buffer.from(JSON.stringify({ sortValue, id })).toString("base64url");
+}
+
+function listLimit(value: unknown, fallback = 20): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(100, Math.max(1, Math.floor(parsed))) : fallback;
+}
+
+function paginateDescending<T extends { id: string }>(
+  records: T[],
+  limit: number,
+  cursor: ListCursor | null,
+  getSortValue: (record: T) => string,
+) {
+  const afterCursor = cursor
+    ? records.filter((record) => {
+        const value = getSortValue(record);
+        return value < cursor.sortValue || (value === cursor.sortValue && record.id < cursor.id);
+      })
+    : records;
+  const page = afterCursor.slice(0, limit + 1);
+  const hasMore = page.length > limit;
+  const items = page.slice(0, limit);
+  const last = items[items.length - 1];
+  return {
+    items,
+    hasMore,
+    nextCursor: hasMore && last ? makeListCursor(getSortValue(last), last.id) : null,
+  };
 }
 
 function normalizeSpecialtyValue(value: unknown): string {
@@ -1994,29 +2112,69 @@ app.get(
   "/api/audit-logs",
   requireAuth as any,
   requireRoles(UserRole.ADMIN) as any,
-  async (_req, res) => {
-    const records = mongoEnabled
-      ? await AuditLogModel.find().sort({ createdAt: -1 }).limit(100).lean()
-      : auditLogs.slice(0, 100);
-    res.json(records);
+  async (req, res) => {
+    const paged = req.query.limit !== undefined || typeof req.query.cursor === "string";
+    const limit = listLimit(req.query.limit, 50);
+    const cursor = readListCursor(req.query.cursor);
+    let records: any[];
+    let total = 0;
+    if (mongoEnabled) {
+      const query: Record<string, any> = {};
+      total = await AuditLogModel.countDocuments(query);
+      if (paged && cursor) query.$or = [
+        { createdAt: { $lt: cursor.sortValue } },
+        { createdAt: cursor.sortValue, id: { $lt: cursor.id } },
+      ];
+      const dbQuery = AuditLogModel.find(query).sort({ createdAt: -1, id: -1 });
+      dbQuery.limit(paged ? limit + 1 : 100);
+      records = await dbQuery.lean();
+    } else {
+      records = [...auditLogs].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+      total = records.length;
+    }
+    if (!paged) return res.json(records.slice(0, 100));
+    const page = paginateDescending(records, limit, cursor, (record) => String(record.createdAt));
+    res.json({ ...page, total, items: page.items });
   },
 );
 
 app.get("/api/notifications", requireAuth as any, async (req, res) => {
   const authUser = (req as express.Request & { authUser?: any }).authUser;
-  let records = mongoEnabled
-    ? await NotificationModel.find({ recipientId: authUser.id })
-        .sort({ createdAt: -1 })
-        .limit(100)
-        .lean()
-    : notifications
-        .filter((n) => n.recipientId === authUser.id)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, 100);
-  if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) {
-    records = records.filter((record: any) => record.type === "verification");
+  const paged = req.query.limit !== undefined || typeof req.query.cursor === "string";
+  const limit = listLimit(req.query.limit, 30);
+  const cursor = readListCursor(req.query.cursor);
+  const type = typeof req.query.type === "string" ? req.query.type : "";
+  const read = typeof req.query.read === "string" ? req.query.read === "true" : undefined;
+  const from = typeof req.query.from === "string" ? req.query.from : "";
+  const to = typeof req.query.to === "string" ? req.query.to : "";
+  let records: any[];
+  let total: number;
+  if (mongoEnabled) {
+    const query: Record<string, any> = { recipientId: authUser.id };
+    if (type) query.type = type;
+    if (read !== undefined) query.read = read;
+    if (authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) query.type = "verification";
+    if (from || to) query.createdAt = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: `${to}T23:59:59.999Z` } : {}) };
+    total = await NotificationModel.countDocuments(query);
+    if (paged && cursor) query.$and = [{ $or: [
+      { createdAt: { $lt: cursor.sortValue } },
+      { createdAt: cursor.sortValue, id: { $lt: cursor.id } },
+    ] }];
+    const dbQuery = NotificationModel.find(query).sort({ createdAt: -1, id: -1 });
+    if (paged) dbQuery.limit(limit + 1);
+    records = await dbQuery.lean();
+  } else {
+    records = notifications.filter((n) =>
+      n.recipientId === authUser.id && (!type || n.type === type) &&
+      (read === undefined || n.read === read) &&
+      (!(authUser.role === UserRole.DOCTOR && !isDoctorApproved(authUser)) || n.type === "verification") &&
+      (!from || n.createdAt >= from) && (!to || n.createdAt <= `${to}T23:59:59.999Z`),
+    ).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+    total = records.length;
   }
-  res.json(records);
+  if (!paged) return res.json(records.slice(0, 100));
+  const page = paginateDescending(records, limit, cursor, (record) => String(record.createdAt));
+  res.json({ ...page, total, items: page.items });
 });
 
 app.post(
@@ -2149,6 +2307,63 @@ app.get(
   requireApprovedDoctor as any,
   async (req, res) => {
     const authUser = (req as express.Request & { authUser?: any }).authUser;
+    if (mongoEnabled) {
+      const patientQuery: Record<string, any> = {
+        role: UserRole.PATIENT,
+        ...(IS_PRODUCTION ? { id: { $nin: [...DEMO_USER_IDS] } } : {}),
+        ...(authUser.role === UserRole.DOCTOR ? { assignedDoctorIds: authUser.id } : {}),
+      };
+      const patientsForUser = await UserModel.find(patientQuery).select("id").lean();
+      const scanQuery: Record<string, any> = authUser.role === UserRole.DOCTOR
+        ? { patientId: { $in: patientsForUser.map((patient: any) => patient.id) } }
+        : { ...(IS_PRODUCTION ? { patientId: { $nin: [...DEMO_USER_IDS] } } : {}) };
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      const weekStart = new Date(today);
+      weekStart.setUTCDate(today.getUTCDate() - 6);
+      const [totalScans, criticalCases, completedReports, typeRows, severityRows, weeklyRows] = await Promise.all([
+        MedicalScanModel.countDocuments(scanQuery),
+        MedicalScanModel.countDocuments({ ...scanQuery, "result.severity": Severity.CRITICAL }),
+        MedicalScanModel.countDocuments({ ...scanQuery, status: ScanStatus.COMPLETED }),
+        MedicalScanModel.aggregate([
+          { $match: scanQuery },
+          { $group: { _id: "$scanType", value: { $sum: 1 } } },
+        ]),
+        MedicalScanModel.aggregate([
+          { $match: scanQuery },
+          { $group: { _id: "$result.severity", value: { $sum: 1 } } },
+        ]),
+        MedicalScanModel.aggregate([
+          { $match: { ...scanQuery, uploadedAt: { $gte: weekStart.toISOString() } } },
+          { $addFields: { parsedUploadedAt: { $dateFromString: { dateString: "$uploadedAt", onError: null, onNull: null } } } },
+          { $match: { parsedUploadedAt: { $ne: null } } },
+          { $group: { _id: { $subtract: [{ $dayOfWeek: "$parsedUploadedAt" }, 1] }, count: { $sum: 1 } } },
+        ]),
+      ]);
+      const weekdayNames = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+      const stats: DashboardStats = {
+        totalPatients: patientsForUser.length,
+        totalScans,
+        criticalCases,
+        completedReports,
+        weeklyScans: Array.from({ length: 7 }, (_, index) => ({
+          name: weekdayNames[new Date(weekStart.getTime() + index * 86400000).getUTCDay()],
+          count: weeklyRows.find((row: any) => row._id === new Date(weekStart.getTime() + index * 86400000).getUTCDay())?.count || 0,
+        })),
+        scansByType: [
+          { name: "أشعة X-Ray", value: typeRows.find((row: any) => row._id === ScanType.XRAY)?.value || 0 },
+          { name: "أشعة رنين MRI", value: typeRows.find((row: any) => row._id === ScanType.MRI)?.value || 0 },
+          { name: "أشعة مقطعية CT", value: typeRows.find((row: any) => row._id === ScanType.CT)?.value || 0 },
+        ],
+        severityDistribution: [
+          { name: "سليم (Normal)", value: severityRows.find((row: any) => row._id === Severity.NORMAL)?.value || 0 },
+          { name: "خفيف (Mild)", value: severityRows.find((row: any) => row._id === Severity.MILD)?.value || 0 },
+          { name: "متوسط (Moderate)", value: severityRows.find((row: any) => row._id === Severity.MODERATE)?.value || 0 },
+          { name: "حرِج (Critical)", value: severityRows.find((row: any) => row._id === Severity.CRITICAL)?.value || 0 },
+        ],
+      };
+      return res.json(stats);
+    }
     let sourceScans = scans;
     let sourceUsers = users;
     if (mongoEnabled) {
@@ -2276,7 +2491,45 @@ app.get(
   requireApprovedDoctor as any,
   async (req, res) => {
     const authUser = (req as express.Request & { authUser?: any }).authUser;
-    const patientUsers = await findAssignedPatients(authUser);
+    const paged = req.query.limit !== undefined || typeof req.query.cursor === "string";
+    const limit = listLimit(req.query.limit, 20);
+    const cursor = readListCursor(req.query.cursor);
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const from = typeof req.query.from === "string" ? req.query.from : "";
+    const to = typeof req.query.to === "string" ? req.query.to : "";
+    let patientUsers: any[];
+    let total = 0;
+    if (mongoEnabled) {
+      const query: Record<string, any> = {
+        role: UserRole.PATIENT,
+        ...(IS_PRODUCTION ? { id: { $nin: [...DEMO_USER_IDS] } } : {}),
+      };
+      if (authUser.role === UserRole.DOCTOR) query.assignedDoctorIds = authUser.id;
+      if (search) {
+        const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        query.$or = [
+          { name: { $regex: escaped, $options: "i" } },
+          { email: { $regex: escaped, $options: "i" } },
+          { id: { $regex: escaped, $options: "i" } },
+        ];
+      }
+      if (from || to) query.createdAt = { ...(from ? { $gte: new Date(from) } : {}), ...(to ? { $lte: new Date(`${to}T23:59:59.999Z`) } : {}) };
+      total = await UserModel.countDocuments(query);
+      if (paged && cursor) query.id = { ...(query.id || {}), $lt: cursor.id };
+      const dbQuery = UserModel.find(query).sort({ id: -1 });
+      if (paged) dbQuery.limit(limit + 1);
+      patientUsers = await dbQuery.lean();
+    } else {
+      patientUsers = (await findAssignedPatients(authUser)).filter((patient) => {
+        const haystack = `${patient.name || ""} ${patient.email || ""} ${patient.id || ""}`.toLowerCase();
+        if (search && !haystack.includes(search.toLowerCase())) return false;
+        const createdAt = new Date(patient.createdAt || 0).getTime();
+        if (from && createdAt < new Date(from).getTime()) return false;
+        if (to && createdAt > new Date(`${to}T23:59:59.999Z`).getTime()) return false;
+        return true;
+      }).sort((a, b) => String(b.id).localeCompare(String(a.id)));
+      total = patientUsers.length;
+    }
     if (
       !(await auditChangeOrRespond(
         req,
@@ -2288,7 +2541,9 @@ app.get(
       ))
     )
       return;
-    res.json(patientUsers.map(publicUser));
+    if (!paged) return res.json(patientUsers.map(publicUser));
+    const page = paginateDescending(patientUsers, limit, cursor, (patient) => String(patient.id));
+    res.json({ ...page, total, items: page.items.map(publicUser) });
   },
 );
 
@@ -2370,6 +2625,37 @@ app.patch("/api/patients/:id", requireAuth as any, async (req, res) => {
     return;
   res.json(publicUser(user));
 });
+
+app.post(
+  "/api/patients/:id/doctor-selection",
+  requireAuth as any,
+  requireRoles(UserRole.PATIENT) as any,
+  async (req, res) => {
+    const authUser = (req as express.Request & { authUser?: any }).authUser;
+    if (authUser.id !== req.params.id) {
+      return res.status(403).json({ error: "يمكن للمريض اختيار طبيب لحسابه فقط." });
+    }
+    const doctorId = String(req.body?.doctorId || "").trim();
+    const doctor = await findUserById(doctorId);
+    if (!doctor || !isDoctorApproved(doctor)) {
+      return res.status(400).json({ error: "الطبيب غير متاح أو لم يعتمد المشرف طلبه." });
+    }
+    if (mongoEnabled) {
+      const updated = await UserModel.findOneAndUpdate(
+        { id: authUser.id, role: UserRole.PATIENT },
+        { $addToSet: { assignedDoctorIds: doctorId } },
+        { new: true },
+      ).select("id assignedDoctorIds").lean();
+      if (!updated) return res.status(404).json({ error: "حساب المريض غير موجود." });
+      return res.json({ assignedDoctorIds: updated.assignedDoctorIds || [] });
+    }
+    const patient = users.find((user) => user.id === authUser.id && user.role === UserRole.PATIENT);
+    if (!patient) return res.status(404).json({ error: "حساب المريض غير موجود." });
+    patient.assignedDoctorIds = [...new Set([...(patient.assignedDoctorIds || []), doctorId])];
+    persistJson(usersFile, users);
+    return res.json({ assignedDoctorIds: patient.assignedDoctorIds });
+  },
+);
 
 app.patch(
   "/api/patients/:id/assignments",
@@ -2509,27 +2795,69 @@ app.get("/api/scans", requireAuth as any, async (req, res) => {
   }
   const effectivePatientId =
     authUser.role === UserRole.PATIENT ? authUser.id : requestedPatientId;
+  const paged = req.query.limit !== undefined || typeof req.query.cursor === "string";
+  const limit = listLimit(req.query.limit, 20);
+  const cursor = readListCursor(req.query.cursor);
+  const severity = typeof req.query.severity === "string" ? req.query.severity : "";
+  const requestedSpecialty = typeof req.query.specialty === "string" ? req.query.specialty : "";
+  const requestedStatus = typeof req.query.status === "string" ? req.query.status : "";
+  const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+  const from = typeof req.query.from === "string" ? req.query.from : "";
+  const to = typeof req.query.to === "string" ? req.query.to : "";
+  const matchesFilters = (scan: any) => {
+    if (severity && scan.result?.severity !== severity) return false;
+    if (requestedSpecialty && scan.specialty !== requestedSpecialty) return false;
+    if (requestedStatus && scan.approvalStatus !== requestedStatus && scan.status !== requestedStatus) return false;
+    if (search && !`${scan.patientName || ""} ${scan.id || ""} ${scan.scanType || ""}`.toLowerCase().includes(search.toLowerCase())) return false;
+    const date = String(scan.uploadedAt || "");
+    if (from && date < from) return false;
+    if (to && date > `${to}T23:59:59.999Z`) return false;
+    return true;
+  };
   let sourceScans: any[];
+  let total = 0;
   if (mongoEnabled) {
     const query: Record<string, unknown> = {};
     if (effectivePatientId) query.patientId = effectivePatientId;
     else if (allowedPatientIds)
       query.patientId = { $in: [...allowedPatientIds] };
-    sourceScans = (await MedicalScanModel.find(query).lean()) as any[];
+    if (severity) query["result.severity"] = severity;
+    if (requestedSpecialty) query.specialty = requestedSpecialty;
+    if (requestedStatus) query.$or = [{ approvalStatus: requestedStatus }, { status: requestedStatus }];
+    if (search) {
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      query.$and = [...((query.$and as any[]) || []), { $or: [
+        { patientName: { $regex: escaped, $options: "i" } },
+        { id: { $regex: escaped, $options: "i" } },
+        { scanType: { $regex: escaped, $options: "i" } },
+      ] }];
+    }
+    if (from || to) query.uploadedAt = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: `${to}T23:59:59.999Z` } : {}) };
+    const countQuery = { ...query, $and: [...((query.$and as any[]) || [])] };
+    if (paged && cursor) {
+      query.$and = [...((query.$and as any[]) || []), { $or: [
+        { uploadedAt: { $lt: cursor.sortValue } },
+        { uploadedAt: cursor.sortValue, id: { $lt: cursor.id } },
+      ] }];
+    }
+    total = await MedicalScanModel.countDocuments(countQuery);
+    const dbQuery = MedicalScanModel.find(query).sort({ uploadedAt: -1, id: -1 });
+    if (paged) dbQuery.limit(limit + 1);
+    sourceScans = (await dbQuery.lean()) as any[];
   } else {
     sourceScans = scans.filter(
       (scan) =>
         (!effectivePatientId || scan.patientId === effectivePatientId) &&
-        (!allowedPatientIds || allowedPatientIds.has(scan.patientId)),
+        (!allowedPatientIds || allowedPatientIds.has(scan.patientId)) && matchesFilters(scan),
     );
+    total = sourceScans.length;
   }
   const specialtyFiltered =
     authUser.role === UserRole.DOCTOR
       ? sourceScans.filter((scan) => isScanAccessibleToDoctor(authUser, scan))
       : sourceScans;
-  const sorted = [...specialtyFiltered].sort(
-    (a, b) =>
-      new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime(),
+  const sorted = [...specialtyFiltered].filter(matchesFilters).sort((a, b) =>
+    String(b.uploadedAt).localeCompare(String(a.uploadedAt)) || String(b.id).localeCompare(String(a.id)),
   );
   if (
     !(await auditChangeOrRespond(
@@ -2542,7 +2870,11 @@ app.get("/api/scans", requireAuth as any, async (req, res) => {
     ))
   )
     return;
-  res.json(await scansWithDiagnosisReviews(sorted));
+  if (!paged) return res.json(await scansWithDiagnosisReviews(sorted));
+  const page = mongoEnabled
+    ? { items: sorted.slice(0, limit), hasMore: sorted.length > limit, nextCursor: sorted.length > limit ? makeListCursor(String(sorted[limit - 1]?.uploadedAt), String(sorted[limit - 1]?.id)) : null }
+    : paginateDescending(sorted, limit, cursor, (scan) => String(scan.uploadedAt));
+  res.json({ ...page, total, items: await scansWithDiagnosisReviews(page.items) });
 });
 
 app.delete(
@@ -2887,7 +3219,7 @@ app.post(
     }
 
     // T2.3: Parse and store file in object storage
-    const parsedData = parseDataUrl(imageUrl);
+    const parsedData = parseStoredDataUrl(imageUrl);
     if (!parsedData) {
       return res.status(400).json({ error: "صيغة الملف غير صحيحة." });
     }
@@ -2909,6 +3241,7 @@ app.post(
       doctorName: authUser.role === UserRole.DOCTOR ? authUser.name : undefined,
       scanType: scanType as ScanType,
       specialty,
+      imageUrl: "",
       // T2.3: Store storage metadata instead of base64
       storageKey,
       mimeType,
@@ -3151,7 +3484,7 @@ app.post(
           : declaredType;
 
       // T2.3: Parse and store file in object storage
-      const parsedData = parseDataUrl(imageUrl);
+      const parsedData = parseStoredDataUrl(imageUrl);
       if (!parsedData) {
         return res.status(400).json({ error: "صيغة الملف غير صحيحة." });
       }
@@ -3174,6 +3507,7 @@ app.post(
           authUser.role === UserRole.DOCTOR ? authUser.name : undefined,
         scanType: effectiveScanType,
         specialty,
+        imageUrl: "",
         kind: effectiveDetectedType === "LAB_ANALYSIS" ? "lab" : "xray",
         uploadedAt: new Date().toISOString(),
         // T2.3: Store storage metadata instead of base64
@@ -3802,7 +4136,16 @@ app.get("/api/doctors", requireAuth as any, async (req, res) => {
           isDoctorApproved(u) &&
           !(IS_PRODUCTION && DEMO_USER_IDS.has(u.id)),
       );
-  res.json(doctors.filter(isDoctorApproved).map(publicUser));
+  const requestedSpecialty = String(req.query.specialty || "").trim();
+  const visibleDoctors = doctors
+    .filter(isDoctorApproved)
+    .filter((doctor: any) =>
+      !requestedSpecialty ||
+      matchesSpecialty(requestedSpecialty, doctor.specialty) ||
+      matchesSpecialty(requestedSpecialty, doctor.specialtyLabel),
+    )
+    .map(publicUser);
+  res.json(visibleDoctors);
 });
 
 app.get(
@@ -3918,6 +4261,13 @@ app.post(
         .status(400)
         .json({ error: "يجب رفع مستند تحقق واحد على الأقل." });
     }
+    const requiredDocumentCategories = ["doctorate", "certification", "syndicate_card"];
+    const submittedCategories = new Set(documents.map((document: any) => document?.category));
+    if (requiredDocumentCategories.some((category) => !submittedCategories.has(category))) {
+      return res.status(400).json({
+        error: "يجب إرفاق شهادة الدكتوراه والشهادات المهنية وكارنيه النقابة كلٌ في تصنيفه.",
+      });
+    }
     if (
       documents.length > 5 ||
       (
@@ -3967,6 +4317,7 @@ app.post(
       yearsOfExperience: Math.max(0, Number(yearsOfExperience) || 0),
       documents: documents.map((document: any) => ({
         name: String(document.name).trim(),
+        category: document.category,
         mimeType: document.mimeType,
         dataUrl: document.dataUrl,
         uploadedAt: now,
@@ -4054,28 +4405,50 @@ app.get(
         ? req.query.search.trim().toLowerCase()
         : "";
     const page = Math.max(1, Number(req.query.page) || 1);
-    const pageSize = Math.min(
-      50,
-      Math.max(1, Number(req.query.pageSize) || 10),
-    );
-
-    let requests = mongoEnabled
-      ? await DoctorVerificationModel.find().sort({ submittedAt: -1 }).lean()
-      : [...doctorVerifications].sort((a, b) =>
-          b.submittedAt.localeCompare(a.submittedAt),
-        );
-    if (status !== "all")
-      requests = requests.filter((request) => request.status === status);
-    if (search) {
-      requests = requests.filter((request) =>
-        `${request.doctorName} ${request.email} ${request.specialtyLabel} ${request.licenseNumber}`
-          .toLowerCase()
-          .includes(search),
-      );
+    const pageSize = listLimit(req.query.limit ?? req.query.pageSize, 10);
+    const paged = req.query.limit !== undefined || typeof req.query.cursor === "string";
+    const cursor = readListCursor(req.query.cursor);
+    const from = typeof req.query.from === "string" ? req.query.from : "";
+    const to = typeof req.query.to === "string" ? req.query.to : "";
+    let requests: any[];
+    let total = 0;
+    if (mongoEnabled) {
+      const query: Record<string, any> = {};
+      if (status !== "all") query.status = status;
+      if (search) {
+        const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        query.$or = [
+          { doctorName: { $regex: escaped, $options: "i" } },
+          { email: { $regex: escaped, $options: "i" } },
+          { specialtyLabel: { $regex: escaped, $options: "i" } },
+          { licenseNumber: { $regex: escaped, $options: "i" } },
+        ];
+      }
+      if (from || to) query.submittedAt = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: `${to}T23:59:59.999Z` } : {}) };
+      total = await DoctorVerificationModel.countDocuments(query);
+      if (paged && cursor) query.$and = [{ $or: [
+        { submittedAt: { $lt: cursor.sortValue } },
+        { submittedAt: cursor.sortValue, id: { $lt: cursor.id } },
+      ] }];
+      const dbQuery = DoctorVerificationModel.find(query).sort({ submittedAt: -1, id: -1 });
+      if (paged) dbQuery.limit(pageSize + 1);
+      else dbQuery.skip((page - 1) * pageSize).limit(pageSize);
+      requests = await dbQuery.lean();
+    } else {
+      requests = [...doctorVerifications].filter((request) =>
+        (status === "all" || request.status === status) &&
+        (!search || `${request.doctorName} ${request.email} ${request.specialtyLabel} ${request.licenseNumber}`.toLowerCase().includes(search)) &&
+        (!from || request.submittedAt >= from) && (!to || request.submittedAt <= `${to}T23:59:59.999Z`),
+      ).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt) || b.id.localeCompare(a.id));
+      total = requests.length;
+      if (paged && cursor) requests = requests.filter((request) => request.submittedAt < cursor.sortValue || (request.submittedAt === cursor.sortValue && request.id < cursor.id));
+      if (!paged) requests = requests.slice((page - 1) * pageSize, page * pageSize);
+      else requests = requests.slice(0, pageSize + 1);
     }
-    const total = requests.length;
-    const paginated = requests.slice((page - 1) * pageSize, page * pageSize);
-    res.json({ requests: paginated, total, page, pageSize });
+    const hasMore = paged ? requests.length > pageSize : page * pageSize < total;
+    const pageItems = paged ? requests.slice(0, pageSize) : requests;
+    const last = pageItems[pageItems.length - 1];
+    res.json({ requests: pageItems, total, page, pageSize, hasMore, nextCursor: hasMore && last ? makeListCursor(String(last.submittedAt), String(last.id)) : null });
   },
 );
 
@@ -4230,24 +4603,51 @@ app.get(
   async (req, res) => {
     const requestedStatus =
       typeof req.query.status === "string" ? req.query.status : "all";
-    const allDoctors: any[] = mongoEnabled
-      ? await UserModel.find({
-          role: UserRole.DOCTOR,
-          ...(IS_PRODUCTION ? { id: { $nin: [...DEMO_USER_IDS] } } : {}),
-        }).lean()
-      : users.filter(
-          (user) =>
-            user.role === UserRole.DOCTOR &&
-            !(IS_PRODUCTION && DEMO_USER_IDS.has(user.id)),
-        );
-
-    const matchingDoctors = allDoctors.filter(
-      (doctor) =>
-        requestedStatus === "all" ||
-        doctorApprovalStatus(doctor) === requestedStatus,
-    );
+    const paged = req.query.limit !== undefined || typeof req.query.cursor === "string";
+    const limit = listLimit(req.query.limit, 20);
+    const cursor = readListCursor(req.query.cursor);
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const specialty = typeof req.query.specialty === "string" ? req.query.specialty.trim() : "";
+    const from = typeof req.query.from === "string" ? req.query.from : "";
+    const to = typeof req.query.to === "string" ? req.query.to : "";
+    let matchingDoctors: any[];
+    let total = 0;
+    if (mongoEnabled) {
+      const query: Record<string, any> = {
+        role: UserRole.DOCTOR,
+        ...(IS_PRODUCTION ? { id: { $nin: [...DEMO_USER_IDS] } } : {}),
+      };
+      if (requestedStatus !== "all") query.verificationStatus = requestedStatus;
+      if (specialty) query.specialty = specialty;
+      if (from || to) query.createdAt = { ...(from ? { $gte: new Date(from) } : {}), ...(to ? { $lte: new Date(`${to}T23:59:59.999Z`) } : {}) };
+      if (search) {
+        const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        query.$or = [{ name: { $regex: escaped, $options: "i" } }, { email: { $regex: escaped, $options: "i" } }, { specialty: { $regex: escaped, $options: "i" } }];
+      }
+      total = await UserModel.countDocuments(query);
+      if (paged && cursor) query.id = { ...(query.id || {}), $lt: cursor.id };
+      const dbQuery = UserModel.find(query).sort({ id: -1 });
+      if (paged) dbQuery.limit(limit + 1);
+      matchingDoctors = (await dbQuery.lean()).filter((doctor: any) =>
+        requestedStatus === "all" || doctorApprovalStatus(doctor) === requestedStatus,
+      );
+    } else {
+      matchingDoctors = users.filter((user) =>
+        user.role === UserRole.DOCTOR && !(IS_PRODUCTION && DEMO_USER_IDS.has(user.id)) &&
+        (requestedStatus === "all" || doctorApprovalStatus(user) === requestedStatus) &&
+        (!specialty || user.specialty === specialty) &&
+        (!from || new Date((user as any).createdAt || 0) >= new Date(from)) &&
+        (!to || new Date((user as any).createdAt || 0) <= new Date(`${to}T23:59:59.999Z`)) &&
+        (!search || `${user.name} ${user.email} ${user.specialty || ""}`.toLowerCase().includes(search.toLowerCase())),
+      ).sort((a, b) => String(b.id).localeCompare(String(a.id)));
+      total = matchingDoctors.length;
+      if (paged && cursor) matchingDoctors = matchingDoctors.filter((doctor) => String(doctor.id) < cursor.id);
+      if (paged) matchingDoctors = matchingDoctors.slice(0, limit + 1);
+    }
+    const hasMore = paged && matchingDoctors.length > limit;
+    const pageDoctors = paged ? matchingDoctors.slice(0, limit) : matchingDoctors;
     const response = await Promise.all(
-      matchingDoctors.map(async (doctor) => {
+      pageDoctors.map(async (doctor) => {
         const verification = mongoEnabled
           ? await DoctorVerificationModel.findOne({ doctorId: doctor.id })
               .sort({ submittedAt: -1 })
@@ -4263,7 +4663,9 @@ app.get(
         };
       }),
     );
-    res.json(response);
+    if (!paged) return res.json(response);
+    const last = pageDoctors[pageDoctors.length - 1];
+    res.json({ items: response, total, hasMore, nextCursor: hasMore && last ? makeListCursor(String(last.id), String(last.id)) : null });
   },
 );
 
@@ -4455,7 +4857,38 @@ app.get(
         error: "حسابك الطبي قيد الاعتماد ولا يملك صلاحية عرض المحادثات.",
       });
     }
-    const patientUsers = await findAssignedPatients(authUser);
+    const paged = req.query.limit !== undefined || typeof req.query.cursor === "string";
+    const limit = listLimit(req.query.limit, 20);
+    const cursor = readListCursor(req.query.cursor);
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const unreadOnly = req.query.unread === "true";
+    const from = typeof req.query.from === "string" ? req.query.from : "";
+    const to = typeof req.query.to === "string" ? req.query.to : "";
+    let patientUsers: any[];
+    let total = 0;
+    if (mongoEnabled) {
+      const patientQuery: Record<string, any> = {
+        role: UserRole.PATIENT,
+        ...(authUser.role === UserRole.DOCTOR ? { assignedDoctorIds: authUser.id } : {}),
+        ...(IS_PRODUCTION ? { id: { $nin: [...DEMO_USER_IDS] } } : {}),
+      };
+      if (search) {
+        const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        patientQuery.$or = [{ name: { $regex: escaped, $options: "i" } }, { id: { $regex: escaped, $options: "i" } }];
+      }
+      total = await UserModel.countDocuments(patientQuery);
+      if (paged && cursor) patientQuery.id = { ...(patientQuery.id || {}), $lt: cursor.id };
+      const patientsQuery = UserModel.find(patientQuery).sort({ id: -1 });
+      if (paged) patientsQuery.limit(limit + 1);
+      patientUsers = await patientsQuery.lean();
+    } else {
+      patientUsers = (await findAssignedPatients(authUser)).filter((patient) =>
+        !search || `${patient.name || ""} ${patient.id || ""}`.toLowerCase().includes(search.toLowerCase()),
+      ).sort((a, b) => String(b.id).localeCompare(String(a.id)));
+      total = patientUsers.length;
+      if (paged && cursor) patientUsers = patientUsers.filter((patient) => String(patient.id) < cursor.id);
+    }
+    if (paged) patientUsers = patientUsers.slice(0, limit + 1);
 
     const list = await Promise.all(
       patientUsers.map(async (p) => {
@@ -4481,6 +4914,7 @@ app.get(
         ).length;
 
         return {
+          id: p.id,
           patientId: p.id,
           patientName: p.name,
           lastMessage: lastMsg?.text,
@@ -4501,7 +4935,14 @@ app.get(
       ))
     )
       return;
-    res.json(list);
+    const filteredList = list.filter((conversation) =>
+      (!unreadOnly || conversation.unreadCount > 0) &&
+      (!from || String(conversation.lastMessageAt || "") >= from) &&
+      (!to || String(conversation.lastMessageAt || "") <= `${to}T23:59:59.999Z`),
+    );
+    if (!paged) return res.json(filteredList);
+    const page = paginateDescending(filteredList, limit, cursor, (conversation) => String(conversation.patientId));
+    res.json({ ...page, total, items: page.items.map(({ id: _id, ...conversation }) => conversation) });
   },
 );
 
@@ -4693,17 +5134,24 @@ app.post(
       conv.messages.push(message);
     }
 
-    // T2.6: Notify doctor when patient sends a new message
-    if (authUser.role === UserRole.PATIENT && recipientDoctorId) {
+    const recipientId = authUser.role === UserRole.PATIENT
+      ? recipientDoctorId
+      : patientId;
+    const recipientRole = authUser.role === UserRole.PATIENT ? "doctor" : "patient";
+    const senderLabel = authUser.role === UserRole.DOCTOR ? `د. ${authUser.name}` : authUser.name;
+    if (recipientId) {
+      io.to(patientId).emit("message:new", { patientId, message });
+      if (recipientId !== patientId) io.to(recipientId).emit("message:new", { patientId, message });
       try {
-        await createNotification(recipientDoctorId, {
+        await createNotification(recipientId, {
           type: "message",
-          title: "رسالة جديدة من مريض",
-          message: `أرسل ${authUser.name} رسالة جديدة`,
+          title: authUser.role === UserRole.DOCTOR ? "رسالة جديدة من الطبيب" : "رسالة جديدة من مريض",
+          message: `لديك رسالة جديدة من ${senderLabel}.`,
           patientId,
           relatedEntity: "conversation",
           relatedId: patientId,
           eventKey: message.id,
+          details: { senderId: authUser.id, senderRole: authUser.role, recipientRole },
         });
       } catch (error) {
         console.error("Failed to create message notification:", error);
@@ -4899,7 +5347,7 @@ io.on("connection", (socket) => {
 
   socket.on("call:accept", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(
+    const validated = validateCallEvent<{ toUserId: string }>(
       socket,
       payload,
       callAcceptSchema,
@@ -4928,7 +5376,7 @@ io.on("connection", (socket) => {
 
   socket.on("call:reject", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(
+    const validated = validateCallEvent<{ toUserId: string }>(
       socket,
       payload,
       callRejectSchema,
@@ -4955,7 +5403,10 @@ io.on("connection", (socket) => {
 
   socket.on("call:offer", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(
+    const validated = validateCallEvent<{
+      toUserId: string;
+      sdp: { type: "offer" | "answer" | "pranswer" | "rollback"; sdp: string };
+    }>(
       socket,
       payload,
       callSdpSchema,
@@ -4970,10 +5421,7 @@ io.on("connection", (socket) => {
         : undefined;
 
     // T3.9: Validate SDP size (max 50KB)
-    const sdpString =
-      typeof payload.sdp === "string"
-        ? payload.sdp
-        : JSON.stringify(payload.sdp || "");
+    const sdpString = JSON.stringify(sdp);
     if (sdpString.length > 50 * 1024) {
       socket.emit("call:error", { message: "SDP size exceeds limit" });
       return;
@@ -4984,20 +5432,23 @@ io.on("connection", (socket) => {
       call.status !== "accepted" ||
       call.callerId !== callerId ||
       call.calleeId !== recipientId ||
-      !payload.sdp
+      !sdp
     ) {
       rejectCall();
       return;
     }
     io.to(recipientId).emit("call:offer", {
       fromUserId: callerId,
-      sdp: payload.sdp,
+      sdp,
     });
   });
 
   socket.on("call:answer", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(
+    const validated = validateCallEvent<{
+      toUserId: string;
+      sdp: { type: "offer" | "answer" | "pranswer" | "rollback"; sdp: string };
+    }>(
       socket,
       payload,
       callSdpSchema,
@@ -5012,10 +5463,7 @@ io.on("connection", (socket) => {
         : undefined;
 
     // T3.9: Validate SDP size (max 50KB)
-    const sdpString =
-      typeof payload.sdp === "string"
-        ? payload.sdp
-        : JSON.stringify(payload.sdp || "");
+    const sdpString = JSON.stringify(sdp);
     if (sdpString.length > 50 * 1024) {
       socket.emit("call:error", { message: "SDP size exceeds limit" });
       return;
@@ -5026,20 +5474,23 @@ io.on("connection", (socket) => {
       call.status !== "accepted" ||
       call.calleeId !== callerId ||
       call.callerId !== recipientId ||
-      !payload.sdp
+      !sdp
     ) {
       rejectCall();
       return;
     }
     io.to(recipientId).emit("call:answer", {
       fromUserId: callerId,
-      sdp: payload.sdp,
+      sdp,
     });
   });
 
   socket.on("call:ice-candidate", (payload: unknown) => {
     // Step 1.6: Validate schema and check rate limit
-    const validated = validateCallEvent(
+    const validated = validateCallEvent<{
+      toUserId: string;
+      candidate: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
+    }>(
       socket,
       payload,
       callCandidateSchema,
@@ -5054,10 +5505,7 @@ io.on("connection", (socket) => {
         : undefined;
 
     // T3.9: Validate candidate size (max 10KB)
-    const candidateString =
-      typeof payload.candidate === "string"
-        ? payload.candidate
-        : JSON.stringify(payload.candidate || "");
+    const candidateString = candidate.candidate;
     if (candidateString.length > 10 * 1024) {
       socket.emit("call:error", {
         message: "ICE candidate size exceeds limit",
@@ -5068,7 +5516,7 @@ io.on("connection", (socket) => {
     if (
       !call ||
       call.status !== "accepted" ||
-      !payload.candidate ||
+      !candidate ||
       !(
         (call.callerId === callerId && call.calleeId === recipientId) ||
         (call.calleeId === callerId && call.callerId === recipientId)
@@ -5079,7 +5527,7 @@ io.on("connection", (socket) => {
     }
     io.to(recipientId).emit("call:ice-candidate", {
       fromUserId: callerId,
-      candidate: payload.candidate,
+      candidate,
     });
   });
 

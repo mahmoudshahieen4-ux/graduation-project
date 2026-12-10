@@ -11,6 +11,7 @@ import {
   SpeechRecognitionWindow
 } from "../lib/speech-recognition";
 import { api } from "../lib/api";
+import { getSocket } from "../lib/socket";
 
 // ---------- Local types (chat-specific, not in the shared types file) ----------
 export interface ChatMessage {
@@ -47,6 +48,8 @@ interface ChatWidgetProps {
   doctorName: string;
   /** Optional pre-fetched patient list (e.g. from the parent dashboard) to avoid a duplicate network call. */
   patients?: User[];
+  openPatientId?: string | null;
+  onOpenPatientHandled?: () => void;
   /** How often to poll for new messages / unread counts, in ms. Default 12s. */
   pollIntervalMs?: number;
   /** Max number of chat windows open at once, like desktop Messenger. Default 3. */
@@ -70,12 +73,17 @@ export default function ChatWidget({
   doctorId,
   doctorName,
   patients: patientsProp,
+  openPatientId,
+  onOpenPatientHandled,
   pollIntervalMs = 12000,
   maxOpenWindows = 3
 }: ChatWidgetProps) {
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [patients, setPatients] = useState<User[]>(patientsProp || []);
   const [conversations, setConversations] = useState<ConversationMeta[]>([]);
+  const [conversationCursor, setConversationCursor] = useState<string | null>(null);
+  const [conversationsHasMore, setConversationsHasMore] = useState(false);
+  const [loadingMoreConversations, setLoadingMoreConversations] = useState(false);
   const [panelLoading, setPanelLoading] = useState(true);
   const [panelError, setPanelError] = useState<string | null>(null);
 
@@ -103,8 +111,11 @@ export default function ChatWidget({
     }
     (async () => {
       try {
-        const res = await api.get("/api/patients");
-        if (res.ok) setPatients(await res.json());
+        const res = await api.get("/api/patients?limit=100");
+        if (res.ok) {
+          const data = await res.json();
+          setPatients(data.items || data);
+        }
       } catch {
         // silently ignored — conversations list still works from /api/conversations alone
       }
@@ -112,26 +123,71 @@ export default function ChatWidget({
   }, [patientsProp]);
 
   // ----- Fetch conversation metadata (unread counts, last message previews) -----
-  const fetchConversations = useCallback(async (isBackground = false) => {
+  const fetchConversations = useCallback(async (isBackground = false, cursor?: string) => {
     if (!isBackground) setPanelLoading(true);
     try {
-      const res = await api.get("/api/conversations");
+      const params = new URLSearchParams({ limit: "30" });
+      if (debouncedSearch) params.set("search", debouncedSearch);
+      if (cursor) params.set("cursor", cursor);
+      const res = await api.get(`/api/conversations?${params}`);
       if (!res.ok) throw new Error("تعذر تحميل قائمة المحادثات.");
-      const data: ConversationMeta[] = await res.json();
-      setConversations(data);
+      const data = await res.json();
+      const items: ConversationMeta[] = data.items || data;
+      setConversations((current) => {
+        if (cursor) {
+          const known = new Set(current.map((item) => item.patientId));
+          return [...current, ...items.filter((item) => !known.has(item.patientId))];
+        }
+        if (isBackground) {
+          const latest = new Map(items.map((item) => [item.patientId, item]));
+          return current.map((item) => latest.get(item.patientId) || item);
+        }
+        return items;
+      });
+      if (!cursor) setConversationCursor(data.nextCursor || null);
+      else setConversationCursor(data.nextCursor || null);
+      setConversationsHasMore(Boolean(data.hasMore));
       setPanelError(null);
     } catch (err: any) {
       setPanelError(err.message || "حدث خطأ أثناء تحميل المحادثات.");
     } finally {
       setPanelLoading(false);
     }
-  }, []);
+  }, [debouncedSearch]);
 
   useEffect(() => {
     fetchConversations();
-    const interval = setInterval(() => fetchConversations(true), pollIntervalMs);
-    return () => clearInterval(interval);
+    const socket = getSocket();
+    const onMessage = (event: { patientId: string; message: ChatMessage }) => {
+      if (!event?.patientId || !event.message) return;
+      setOpenWindows((current) => current.map((window) => {
+        if (window.patientId !== event.patientId || window.messages.some((message) => message.id === event.message.id)) return window;
+        return { ...window, messages: [...window.messages, event.message] };
+      }));
+      fetchConversations(true);
+    };
+    const onConnect = () => fetchConversations(true);
+    socket.on("message:new", onMessage);
+    socket.on("connect", onConnect);
+    const fallback = setInterval(() => {
+      if (!socket.connected) fetchConversations(true);
+    }, Math.max(60000, pollIntervalMs));
+    return () => {
+      clearInterval(fallback);
+      socket.off("message:new", onMessage);
+      socket.off("connect", onConnect);
+    };
   }, [fetchConversations, pollIntervalMs]);
+
+  const loadMoreConversations = async () => {
+    if (!conversationCursor || loadingMoreConversations) return;
+    setLoadingMoreConversations(true);
+    try {
+      await fetchConversations(true, conversationCursor);
+    } finally {
+      setLoadingMoreConversations(false);
+    }
+  };
 
   // Merge: every patient gets a row, even with no messages yet (so doctors can start new chats)
   const mergedConversations = useMemo(() => {
@@ -229,6 +285,14 @@ export default function ChatWidget({
 
     loadMessages(meta.patientId);
   }, [loadMessages, markConversationRead, maxOpenWindows]);
+
+  useEffect(() => {
+    if (!openPatientId) return;
+    const conversation = mergedConversations.find((item) => item.patientId === openPatientId);
+    if (!conversation) return;
+    openChat(conversation);
+    onOpenPatientHandled?.();
+  }, [openPatientId, mergedConversations, openChat, onOpenPatientHandled]);
 
   const closeChat = (patientId: string) => {
     if (voicePatientIdRef.current === patientId) {
@@ -395,7 +459,7 @@ export default function ChatWidget({
 
       setOpenWindows(prev => prev.map(w =>
         w.patientId === patientId
-          ? { ...w, messages: w.messages.map(m => m.id === optimisticId ? saved : m), sending: false }
+          ? { ...w, messages: w.messages.filter(m => m.id !== saved.id).map(m => m.id === optimisticId ? saved : m), sending: false }
           : w
       ));
       fetchConversations(true);
@@ -532,6 +596,11 @@ export default function ChatWidget({
                   </li>
                 ))}
               </ul>
+            )}
+            {conversationsHasMore && !panelLoading && (
+              <button onClick={() => void loadMoreConversations()} disabled={loadingMoreConversations} className="w-full py-3 text-[11px] font-bold text-blue-600 disabled:opacity-50">
+                {loadingMoreConversations ? "جارٍ التحميل..." : "تحميل المزيد من المحادثات"}
+              </button>
             )}
           </div>
         </div>

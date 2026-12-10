@@ -1,11 +1,14 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Bell, X, Check, Upload, FileText, Stethoscope, MessageCircle, Info } from "lucide-react";
 
 interface Notification {
   id: string;
   title: string;
   message: string;
-  type: "upload" | "lab-results" | "examination" | "patient-response" | "general";
+  type: string;
+  relatedId?: string;
+  relatedEntity?: string;
   read: boolean;
   createdAt: string;
 }
@@ -18,6 +21,8 @@ interface DoctorNotificationBellProps {
   notifications?: Notification[];
   onMarkAsRead?: (id: string) => void;
   onMarkAllAsRead?: () => void;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
 }
 
 const getNotificationIcon = (type: string) => {
@@ -29,7 +34,15 @@ const getNotificationIcon = (type: string) => {
     case "examination":
       return <Stethoscope className="w-5 h-5 text-teal-500" />;
     case "patient-response":
+    case "message":
       return <MessageCircle className="w-5 h-5 text-green-500" />;
+    case "assignment":
+      return <Upload className="w-5 h-5 text-blue-500" />;
+    case "verification":
+      return <Stethoscope className="w-5 h-5 text-amber-500" />;
+    case "rejection":
+    case "scan_additional_info_required":
+      return <Info className="w-5 h-5 text-amber-600" />;
     default:
       return <Info className="w-5 h-5 text-slate-500" />;
   }
@@ -44,7 +57,15 @@ const getNotificationBg = (type: string) => {
     case "examination":
       return "bg-teal-50 border-teal-100";
     case "patient-response":
+    case "message":
       return "bg-green-50 border-green-100";
+    case "assignment":
+      return "bg-blue-50 border-blue-100";
+    case "verification":
+      return "bg-amber-50 border-amber-100";
+    case "rejection":
+    case "scan_additional_info_required":
+      return "bg-amber-50 border-amber-100";
     default:
       return "bg-slate-50 border-slate-100";
   }
@@ -69,9 +90,10 @@ export function DoctorNotificationBell({
   notifications = [],
   onMarkAsRead,
   onMarkAllAsRead
+  , onLoadMore, hasMore = false
 }: DoctorNotificationBellProps) {
   
-  const displayNotifications = notifications.slice(0, 5);
+  const displayNotifications = notifications;
   
   return (
     <div className="relative">
@@ -98,17 +120,17 @@ export function DoctorNotificationBell({
       </button>
 
       {/* Notification Panel - Professional Medical Interface */}
-      {showPanel && (
+      {showPanel && createPortal((
         <>
           {/* Backdrop */}
           <div 
-            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm animate-fade-in"
+            className="fixed inset-0 z-[100] bg-slate-950/20"
             onClick={() => setShowPanel(false)}
           />
           
           {/* Panel */}
           <div
-            className="absolute left-0 top-14 w-96 max-h-[600px] rounded-3xl bg-white/95 backdrop-blur-xl shadow-2xl border border-white/50 z-50 animate-scale-in overflow-hidden"
+            className="fixed right-4 top-24 w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-7rem)] rounded-2xl bg-white shadow-xl border border-slate-200 z-[101] overflow-hidden"
             dir="rtl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -232,6 +254,9 @@ export function DoctorNotificationBell({
                 <span className="text-xs text-slate-500 font-medium">
                   {notifications.length} إشعار كلي
                 </span>
+                {hasMore && (
+                  <button onClick={() => onLoadMore?.()} className="text-xs font-bold text-teal-600">تحميل المزيد</button>
+                )}
                 
                 {unreadCount > 0 && (
                   <button
@@ -246,7 +271,7 @@ export function DoctorNotificationBell({
             )}
           </div>
         </>
-      )}
+      ), document.body)}
     </div>
   );
 }

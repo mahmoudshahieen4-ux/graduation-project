@@ -79,6 +79,56 @@ export const SPECIALTY_MAP = {
     label: "طب الأطفال",
     alternatives: ["Pediatrics", "أطفال", "طب الأطفال"],
   },
+  ophthalmology: {
+    key: "ophthalmology",
+    label: "طب وجراحة العيون",
+    alternatives: ["Ophthalmology", "عيون", "طب العيون", "رمد"],
+  },
+  "internal-medicine": {
+    key: "internal-medicine",
+    label: "الباطنة العامة",
+    alternatives: ["Internal Medicine", "باطنة", "الباطنة العامة"],
+  },
+  "general-surgery": {
+    key: "general-surgery",
+    label: "الجراحة العامة",
+    alternatives: ["General Surgery", "جراحة عامة", "الجراحة العامة"],
+  },
+  psychiatry: {
+    key: "psychiatry",
+    label: "الطب النفسي",
+    alternatives: ["Psychiatry", "نفسي", "الطب النفسي"],
+  },
+  dentistry: {
+    key: "dentistry",
+    label: "طب الأسنان",
+    alternatives: ["Dentistry", "أسنان", "طب الأسنان"],
+  },
+  ent: {
+    key: "ent",
+    label: "الأنف والأذن والحنجرة",
+    alternatives: ["ENT", "أنف وأذن", "الأنف والأذن والحنجرة"],
+  },
+  gynecology: {
+    key: "gynecology",
+    label: "النساء والتوليد",
+    alternatives: ["Gynecology", "نساء وتوليد", "النساء والتوليد"],
+  },
+  emergency: {
+    key: "emergency",
+    label: "طب الطوارئ",
+    alternatives: ["Emergency Medicine", "طوارئ", "طب الطوارئ"],
+  },
+  "family-medicine": {
+    key: "family-medicine",
+    label: "طب الأسرة",
+    alternatives: ["Family Medicine", "طب الأسرة"],
+  },
+  "infectious-diseases": {
+    key: "infectious-diseases",
+    label: "الأمراض المعدية",
+    alternatives: ["Infectious Diseases", "أمراض معدية", "الأمراض المعدية"],
+  },
 } as const;
 
 export type SpecialtyKey = keyof typeof SPECIALTY_MAP;

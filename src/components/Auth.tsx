@@ -367,10 +367,10 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
               <Activity className="w-10 h-10 text-teal-400 animate-pulse" style={{animationDuration: '2s'}} />
             </div>
             <h1 className="text-2xl font-black bg-gradient-to-l from-teal-400 via-sky-400 to-blue-400 bg-clip-text text-transparent mb-2">
-              نظام التشخيص الطبي الذكي المستقبلـي
+              نظام التشخيص الطبي الذكي
             </h1>
             <p className="text-sm text-slate-400 font-semibold">
-              Intelligent Medical Diagnostic System & Clinical AI Expert
+              منصة لمتابعة الفحوصات والتواصل بين المريض والطبيب
             </p>
           </div>
         </div>
@@ -677,7 +677,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
         {/* تذييل محسّن */}
         <div className="p-5 border-t border-slate-800/50 text-center bg-gradient-to-t from-slate-900/60 to-slate-900/30 text-xs">
           <p className="text-slate-500 font-medium">
-            نظام محمي بتقنيات التشفير والأمان الطبي المتقدم
+            نتائج التحليل أولية وتحتاج إلى مراجعة الطبيب
           </p>
         </div>
       </div>

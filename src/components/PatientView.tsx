@@ -29,6 +29,7 @@ import PatientDoctorChat from "./PatientDoctorChat";
 import MedicalChatbot from "./MedicalChatbotPanel";
 import { PatientNotificationBell } from "./PatientNotificationBell";
 import { api } from "../lib/api";
+import { SPECIALTY_MAP } from "../shared/specialties";
 
 /* ------------------------------------------------------------------ */
 /*  Types local to this view (safe additions — wire into ../types     */
@@ -42,13 +43,17 @@ interface PatientViewProps {
 
 export default function PatientView({ user }: PatientViewProps) {
   /* ---------------- notification state --------------- */
-  const { notifications, unreadCount, loading, error, markAsRead, markAllAsRead, filteredNotifications } = useNotifications({ user });
+  const { notifications, unreadCount, loading, error, markAsRead, markAllAsRead, filteredNotifications, loadMoreNotifications, hasMore: hasMoreNotifications } = useNotifications({ user });
   const [showPatientNotificationPanel, setShowPatientNotificationPanel] = useState(false);
+  const [notificationDoctorId, setNotificationDoctorId] = useState<string | null>(null);
 
 /* ---------------- core scan / diagnostic state (unchanged logic) --------------- */
   const [activeScan, setActiveScan] = useState<MedicalScan | null>(null);
   const [scanType, setScanType] = useState<ScanType>(ScanType.XRAY);
   const [scansList, setScansList] = useState<MedicalScan[]>([]);
+  const [scansCursor, setScansCursor] = useState<string | null>(null);
+  const [scansHasMore, setScansHasMore] = useState(false);
+  const [loadingMoreScans, setLoadingMoreScans] = useState(false);
   const [customFileBase64, setCustomFileBase64] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanStatusMsg, setScanStatusMsg] = useState("");
@@ -80,16 +85,39 @@ export default function PatientView({ user }: PatientViewProps) {
   /*  data fetching                                                      */
   /* ------------------------------------------------------------------ */
   const fetchMyScans = () => {
-    api.get(`/api/scans?patientId=${user.id}`)
+    api.get(`/api/scans?patientId=${user.id}&limit=30`)
       .then((res) => res.json())
       .then((data) => {
-        setScansList(data);
-        setPatientFiles(data);
-        if (data.length > 0 && !activeScan) {
-          setActiveScan(data[0]);
+        const items: MedicalScan[] = data.items || data;
+        setScansList(items);
+        setPatientFiles(items);
+        setScansCursor(data.nextCursor || null);
+        setScansHasMore(Boolean(data.hasMore));
+        if (items.length > 0 && !activeScan) {
+          setActiveScan(items[0]);
         }
       })
       .catch((err) => console.error("Error fetching scans:", err));
+  };
+
+  const loadMoreScans = async () => {
+    if (!scansCursor || loadingMoreScans) return;
+    setLoadingMoreScans(true);
+    try {
+      const params = new URLSearchParams({ patientId: user.id, limit: "30", cursor: scansCursor });
+      const response = await api.get(`/api/scans?${params}`);
+      if (!response.ok) throw new Error("تعذر تحميل المزيد من الملفات.");
+      const page = await response.json();
+      const items: MedicalScan[] = page.items || [];
+      setScansList((current) => [...current, ...items.filter((item) => !current.some((scan) => scan.id === item.id))]);
+      setPatientFiles((current) => [...current, ...items.filter((item) => !current.some((scan) => scan.id === item.id))]);
+      setScansCursor(page.nextCursor || null);
+      setScansHasMore(Boolean(page.hasMore));
+    } catch (error) {
+      console.error("Error loading more scans:", error);
+    } finally {
+      setLoadingMoreScans(false);
+    }
   };
 
   useEffect(() => {
@@ -272,6 +300,53 @@ export default function PatientView({ user }: PatientViewProps) {
             </div>
           </div>
 
+          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3 py-2 card-shadow-sm">
+            <span className="text-xs font-bold text-slate-600">إشعاراتك</span>
+            <PatientNotificationBell
+              unreadCount={unreadCount}
+              showPanel={showPatientNotificationPanel}
+              setShowPanel={setShowPatientNotificationPanel}
+              notifications={filteredNotifications()}
+              onMarkAsRead={(id) => { void markAsRead(id); }}
+              onMarkAllAsRead={() => { void markAllAsRead(); }}
+              onLoadMore={() => { void loadMoreNotifications(); }}
+              hasMore={hasMoreNotifications}
+              onNotificationOpen={async (notification) => {
+                if (notification?.relatedEntity === "conversation" || notification?.type === "message") {
+                  const senderId = notification?.details?.senderId;
+                  setNotificationDoctorId(
+                    notification?.details?.senderRole === "doctor" && typeof senderId === "string"
+                      ? senderId
+                      : null,
+                  );
+                  setActiveTab("doctorChat");
+                } else {
+                  if (notification?.relatedId) {
+                    let relatedScan = scansList.find((scan) => scan.id === notification.relatedId);
+                    if (!relatedScan) {
+                      try {
+                        const params = new URLSearchParams({ search: notification.relatedId, limit: "1" });
+                        const response = await api.get(`/api/scans?${params}`);
+                        if (response.ok) {
+                          const page = await response.json();
+                          relatedScan = (page.items || []).find((scan: MedicalScan) => scan.id === notification.relatedId);
+                          if (relatedScan) {
+                            setScansList((current) => [relatedScan!, ...current.filter((scan) => scan.id !== relatedScan!.id)]);
+                            setPatientFiles((current) => [relatedScan!, ...current.filter((scan) => scan.id !== relatedScan!.id)]);
+                          }
+                        }
+                      } catch (openError) {
+                        console.error("تعذر فتح الفحص المرتبط بالإشعار:", openError);
+                      }
+                    }
+                    if (relatedScan) setActiveScan(relatedScan);
+                  }
+                  setActiveTab("scan");
+                }
+              }}
+            />
+          </div>
+
           {/* nav - Enhanced with modern hover effects */}
           <nav className="bg-white border border-slate-200/80 rounded-3xl p-3 space-y-2 card-shadow-md animate-slide-in hover:card-shadow-lg transition-all duration-300" style={{animationDelay: '0.1s'}}>
             <SidebarButton
@@ -321,12 +396,6 @@ export default function PatientView({ user }: PatientViewProps) {
             </div>
             <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-blue-500 group-hover:-translate-x-1 transition-all shrink-0" />
           </button>
-          <PatientNotificationBell
-            unreadCount={unreadCount}
-            showPanel={showPatientNotificationPanel}
-            setShowPanel={setShowPatientNotificationPanel}
-            onNotificationOpen={() => setActiveTab("profile")}
-          />
         </aside>
 
         {/* ============================= MAIN - Enhanced ============================= */}
@@ -357,10 +426,13 @@ export default function PatientView({ user }: PatientViewProps) {
               }}
               onRemove={removePatientFile}
               isPdf={isPdf}
+              hasMore={scansHasMore}
+              loadingMore={loadingMoreScans}
+              onLoadMore={loadMoreScans}
             />
           )}
 
-          {activeTab === "doctorChat" && <PatientDoctorChat patientId={user.id} patientName={user.name} />}
+          {activeTab === "doctorChat" && <PatientDoctorChat patientId={user.id} patientName={user.name} assignedDoctorIds={user.assignedDoctorIds} initialDoctorId={notificationDoctorId} />}
 
           {activeTab === "scan" && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -405,15 +477,9 @@ export default function PatientView({ user }: PatientViewProps) {
                       onChange={(event) => setScanSpecialty(event.target.value)}
                       className="w-full border-2 border-slate-300 bg-white rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all duration-300"
                     >
-                      <option value="cardiology">القلب والأوعية الدموية</option>
-                      <option value="pulmonology">الصدر والرئة</option>
-                      <option value="orthopedics">العظام</option>
-                      <option value="neurology">المخ والأعصاب</option>
-                      <option value="dermatology">الجلدية</option>
-                      <option value="radiology">الأشعة</option>
-                      <option value="ophthalmology">العيون</option>
-                      <option value="gastroenterology">الجهاز الهضمي</option>
-                      <option value="general">مش متأكد / الباطنة العامة</option>
+                      {Object.values(SPECIALTY_MAP).map((specialty) => (
+                        <option key={specialty.key} value={specialty.key}>{specialty.label}</option>
+                      ))}
                     </select>
                   </div>
                   {customFileBase64 && (
@@ -691,7 +757,7 @@ function Field({ label, defaultValue, inputRef, disabled, type = "text" }: any) 
   );
 }
 
-function HistoryTab({ files, onOpen, onRemove, isPdf }: any) {
+function HistoryTab({ files, onOpen, onRemove, isPdf, hasMore, loadingMore, onLoadMore }: any) {
   return (
     <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs animate-slide-in hover:shadow-md transition-all duration-500">
       <h3 className="font-extrabold text-slate-800 text-sm mb-4 flex items-center gap-1.5">
@@ -750,6 +816,7 @@ function HistoryTab({ files, onOpen, onRemove, isPdf }: any) {
               </div>
             </div>
           ))}
+          {hasMore && <div className="sm:col-span-2 lg:col-span-3 flex justify-center"><button onClick={onLoadMore} disabled={loadingMore} className="px-4 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-xs font-bold disabled:opacity-50">{loadingMore ? "جارٍ التحميل..." : "تحميل المزيد من الملفات"}</button></div>}
         </div>
       )}
     </div>
@@ -807,11 +874,6 @@ function ReportPanel({
 }) {
   return (
     <div className="bg-white border border-slate-250/90 rounded-3xl p-6 shadow-sm relative overflow-hidden print:bg-white print:text-black" id="printable-report">
-      <div className="absolute bottom-6 left-6 opacity-[0.03] pointer-events-none text-right">
-        <span className="font-black text-7xl font-mono block text-slate-900">DIAGNOSTIC</span>
-        <span className="font-black text-7xl font-mono block text-slate-900">AI SYSTEM</span>
-      </div>
-
       <div className="flex items-center justify-between mb-4 print:hidden">
         <button
           onClick={onAskDoctor}
@@ -837,7 +899,7 @@ function ReportPanel({
           <p className="text-[10px] text-slate-400 mt-0.5 font-bold">سجل التنسيق الإشعاعي الرقمي للتشخيص المتقدم</p>
         </div>
         <div className="text-center sm:text-left text-xs text-slate-400 font-mono">
-          <p className="font-bold text-[#0F8F8F]">ID: {scan.id}</p>
+          <p className="font-bold text-[#0F8F8F]">رقم التقرير: {scan.id}</p>
           <p className="mt-1 font-bold">
             التاريخ: {new Date(scan.uploadedAt).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" })}
           </p>
@@ -933,7 +995,7 @@ function ReportPanel({
           <div className="grid grid-cols-2 gap-3">
             {scan.result ? <>
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-center">
-                <span className="text-[10px] text-slate-500 block font-bold">تقدير Gemini غير المعاير:</span>
+                <span className="text-[10px] text-slate-500 block font-bold">مؤشر الثقة المبدئي:</span>
                 <strong className="text-emerald-600 text-base font-extrabold font-mono">{scan.result.confidence}%</strong>
                 <div className="w-full bg-slate-200 h-1.5 rounded mt-1.5 overflow-hidden">
                   <div className="bg-emerald-600 h-full rounded" style={{ width: `${scan.result.confidence}%` }} />

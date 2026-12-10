@@ -1,11 +1,15 @@
 import React from "react";
-import { Bell, X, Check, AlertCircle, Upload, CheckCircle, Info } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Bell, X, Check, AlertCircle, Upload, CheckCircle, Info, MessageCircle, FileText } from "lucide-react";
 
 interface Notification {
   id: string;
   title: string;
   message: string;
-  type: "upload" | "approval" | "verification" | "general";
+  type: string;
+  relatedEntity?: string;
+  relatedId?: string;
+  details?: Record<string, unknown>;
   read: boolean;
   createdAt: string;
 }
@@ -14,10 +18,12 @@ interface PatientNotificationBellProps {
   unreadCount: number;
   showPanel: boolean;
   setShowPanel: (v: boolean) => void;
-  onNotificationOpen?: () => void;
+  onNotificationOpen?: (notification?: Notification) => void;
   notifications?: Notification[];
   onMarkAsRead?: (id: string) => void;
   onMarkAllAsRead?: () => void;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
 }
 
 const getNotificationIcon = (type: string) => {
@@ -25,9 +31,18 @@ const getNotificationIcon = (type: string) => {
     case "upload":
       return <Upload className="w-5 h-5 text-blue-500" />;
     case "approval":
+    case "scan_reviewed":
       return <CheckCircle className="w-5 h-5 text-green-500" />;
+    case "rejection":
+    case "scan_additional_info_required":
+      return <AlertCircle className="w-5 h-5 text-amber-600" />;
     case "verification":
       return <AlertCircle className="w-5 h-5 text-amber-500" />;
+    case "message":
+      return <MessageCircle className="w-5 h-5 text-teal-600" />;
+    case "scan_edited":
+    case "assignment":
+      return <FileText className="w-5 h-5 text-purple-500" />;
     default:
       return <Info className="w-5 h-5 text-slate-500" />;
   }
@@ -38,9 +53,18 @@ const getNotificationBg = (type: string) => {
     case "upload":
       return "bg-blue-50 border-blue-100";
     case "approval":
+    case "scan_reviewed":
       return "bg-green-50 border-green-100";
+    case "rejection":
+    case "scan_additional_info_required":
+      return "bg-amber-50 border-amber-100";
     case "verification":
       return "bg-amber-50 border-amber-100";
+    case "message":
+      return "bg-teal-50 border-teal-100";
+    case "scan_edited":
+    case "assignment":
+      return "bg-purple-50 border-purple-100";
     default:
       return "bg-slate-50 border-slate-100";
   }
@@ -65,9 +89,10 @@ export function PatientNotificationBell({
   notifications = [],
   onMarkAsRead,
   onMarkAllAsRead
+  , onLoadMore, hasMore = false
 }: PatientNotificationBellProps) {
   
-  const displayNotifications = notifications.slice(0, 5); // Show only 5 recent
+  const displayNotifications = notifications;
   
   return (
     <div className="relative">
@@ -96,17 +121,17 @@ export function PatientNotificationBell({
       </button>
 
       {/* Notification Panel - Stunning Design */}
-      {showPanel && (
+      {showPanel && createPortal((
         <>
           {/* Backdrop */}
           <div 
-            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm animate-fade-in"
+            className="fixed inset-0 z-[100] bg-slate-950/20"
             onClick={() => setShowPanel(false)}
           />
           
           {/* Panel */}
           <div
-            className="absolute left-0 top-14 w-96 max-h-[600px] rounded-3xl bg-white/95 backdrop-blur-xl shadow-2xl border border-white/50 z-50 animate-scale-in overflow-hidden"
+            className="fixed right-4 top-24 w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-7rem)] rounded-2xl bg-white shadow-xl border border-slate-200 z-[101] overflow-hidden"
             dir="rtl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -161,7 +186,7 @@ export function PatientNotificationBell({
                           : `${getNotificationBg(notification.type)} border-2 hover:scale-[1.02]`
                       }`}
                       style={{ animationDelay: `${index * 50}ms` }}
-                      onClick={() => onMarkAsRead?.(notification.id)}
+                      onClick={() => { onMarkAsRead?.(notification.id); onNotificationOpen?.(notification); setShowPanel(false); }}
                     >
                       {/* Unread Indicator */}
                       {!notification.read && (
@@ -212,12 +237,12 @@ export function PatientNotificationBell({
               <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
                 <button
                   onClick={() => {
-                    onNotificationOpen?.();
-                    setShowPanel(false);
+                    if (hasMore) onLoadMore?.();
+                    else { onNotificationOpen?.(); setShowPanel(false); }
                   }}
                   className="text-sm font-bold text-blue-600 hover:text-blue-700 transition-colors"
                 >
-                  عرض الكل ({notifications.length})
+                  {hasMore ? "تحميل المزيد" : `عرض الكل (${notifications.length})`}
                 </button>
                 
                 {unreadCount > 0 && (
@@ -233,7 +258,7 @@ export function PatientNotificationBell({
             )}
           </div>
         </>
-      )}
+      ), document.body)}
     </div>
   );
 }

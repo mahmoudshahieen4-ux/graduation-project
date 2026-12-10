@@ -219,7 +219,8 @@ const scanSchema = new Schema<IMedicalScan>(
 );
 
 // Indexes for performance
-scanSchema.index({ patientId: 1, uploadedAt: -1 });
+scanSchema.index({ uploadedAt: -1, id: -1 });
+scanSchema.index({ patientId: 1, uploadedAt: -1, id: -1 });
 scanSchema.index({ specialty: 1, approvalStatus: 1 });
 scanSchema.index({ "result.severity": 1, createdAt: -1 });
 scanSchema.index({ status: 1, createdAt: -1 });
@@ -364,7 +365,7 @@ export interface INotification extends Document {
   id: string;
   dedupeKey?: string;
   recipientId: string;
-  type: "upload" | "approval" | "verification" | "general" | "scan_reviewed" | "scan_edited" | "scan_additional_info_required";
+  type: "upload" | "approval" | "verification" | "general" | "message" | "assignment" | "rejection" | "scan_reviewed" | "scan_edited" | "scan_additional_info_required";
   title: string;
   message: string;
   relatedEntity?: string;
@@ -382,7 +383,7 @@ const notificationSchema = new Schema<INotification>(
     type: { 
       type: String, 
       required: true,
-      enum: ["upload", "approval", "verification", "general", "scan_reviewed", "scan_edited", "scan_additional_info_required"],
+      enum: ["upload", "approval", "verification", "general", "message", "assignment", "rejection", "scan_reviewed", "scan_edited", "scan_additional_info_required"],
       index: true
     },
     title: { type: String, required: true },
@@ -401,6 +402,7 @@ const notificationSchema = new Schema<INotification>(
 // Compound index for efficient unread queries
 notificationSchema.index({ recipientId: 1, read: 1, createdAt: -1 });
 notificationSchema.index({ recipientId: 1, type: 1 });
+notificationSchema.index({ recipientId: 1, createdAt: -1, id: -1 });
 
 export const NotificationModel = mongoose.models.Notification || mongoose.model<INotification>("Notification", notificationSchema);
 
@@ -498,6 +500,7 @@ const auditLogSchema = new Schema<IAuditLog>(
 auditLogSchema.index({ actorId: 1, createdAt: -1 });
 auditLogSchema.index({ entity: 1, entityId: 1, createdAt: -1 });
 auditLogSchema.index({ action: 1, createdAt: -1 });
+auditLogSchema.index({ createdAt: -1, id: -1 });
 
 export const AuditLogModel = mongoose.models.AuditLog || mongoose.model<IAuditLog>("AuditLog", auditLogSchema);
 
@@ -547,6 +550,7 @@ export interface IDoctorVerification extends Document {
   yearsOfExperience: number;
   documents: Array<{
     name: string;
+    category?: "doctorate" | "certification" | "syndicate_card";
     mimeType: string;
     // Step 2.3: Object storage fields (new documents use these)
     storageKey?: string;
@@ -586,6 +590,7 @@ const doctorVerificationSchema = new Schema<IDoctorVerification>(
     documents: [
       {
         name: { type: String, required: true },
+        category: { type: String, enum: ["doctorate", "certification", "syndicate_card"] },
         mimeType: { type: String, required: true },
         // Step 2.3: Object storage fields
         storageKey: String,
@@ -631,6 +636,8 @@ const doctorVerificationSchema = new Schema<IDoctorVerification>(
 doctorVerificationSchema.index({ doctorId: 1, createdAt: -1 });
 doctorVerificationSchema.index({ status: 1, submittedAt: -1 });
 doctorVerificationSchema.index({ specialty: 1, status: 1 });
+doctorVerificationSchema.index({ submittedAt: -1, id: -1 });
+doctorVerificationSchema.index({ status: 1, submittedAt: -1, id: -1 });
 
 export const DoctorVerificationModel = mongoose.models.DoctorVerification || mongoose.model<IDoctorVerification>("DoctorVerification", doctorVerificationSchema);
 

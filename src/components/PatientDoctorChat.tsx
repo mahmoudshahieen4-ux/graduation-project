@@ -4,6 +4,7 @@ import { useLiveCall } from "../hooks/useLiveCall";
 import LiveCallModal from "./LiveCallModal";
 import { createSpeechRecognition, SpeechRecognitionLike, SpeechRecognitionWindow } from "../lib/speech-recognition";
 import { api } from "../lib/api";
+import { getSocket } from "../lib/socket";
 
 interface StoredChatMessage {
   id: string;
@@ -25,9 +26,11 @@ interface Doctor {
 interface PatientDoctorChatProps {
   patientId: string;
   patientName: string;
+  assignedDoctorIds?: string[];
+  initialDoctorId?: string | null;
 }
 
-export default function PatientDoctorChat({ patientId, patientName }: PatientDoctorChatProps) {
+export default function PatientDoctorChat({ patientId, patientName, assignedDoctorIds = [], initialDoctorId }: PatientDoctorChatProps) {
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [specialtyFilter, setSpecialtyFilter] = useState("all");
@@ -58,7 +61,10 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
         setDoctors(availableDoctors);
         setDoctor((current) => {
           if (current && availableDoctors.some((item) => item.id === current.id)) return current;
-          return availableDoctors[0] || null;
+          return availableDoctors.find((item) => item.id === initialDoctorId)
+            || availableDoctors.find((item) => assignedDoctorIds.includes(item.id))
+            || availableDoctors[0]
+            || null;
         });
       }
 
@@ -81,11 +87,25 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
   };
 
   useEffect(() => {
-    loadDoctorAndMessages(doctor?.id);
-    const interval = setInterval(() => loadDoctorAndMessages(doctor?.id), 10000);
-    return () => clearInterval(interval);
+    loadDoctorAndMessages(doctor?.id || initialDoctorId || undefined);
+    const socket = getSocket();
+    const onMessage = (event: { patientId: string; message: StoredChatMessage }) => {
+      if (event.patientId !== patientId || event.message.senderRole !== "doctor") return;
+      setMessages((current) => current.some((message) => message.id === event.message.id) ? current : [...current, event.message]);
+    };
+    const onConnect = () => loadDoctorAndMessages(doctor?.id);
+    socket.on("message:new", onMessage);
+    socket.on("connect", onConnect);
+    const fallback = setInterval(() => {
+      if (!socket.connected) loadDoctorAndMessages(doctor?.id);
+    }, 60000);
+    return () => {
+      clearInterval(fallback);
+      socket.off("message:new", onMessage);
+      socket.off("connect", onConnect);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patientId, doctor?.id]);
+  }, [patientId, doctor?.id, initialDoctorId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -186,6 +206,29 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
   const filteredDoctors = specialtyFilter === "all"
     ? doctors
     : doctors.filter((item) => (item.specialtyLabel || item.specialty) === specialtyFilter);
+  const selectDoctor = async (selected: Doctor) => {
+    setError(null);
+    try {
+      const response = await api.post(`/api/patients/${patientId}/doctor-selection`, { doctorId: selected.id });
+      if (!response.ok) throw new Error();
+      setMessages([]);
+      setDoctor(selected);
+    } catch {
+      setError("تعذر ربط المحادثة بهذا الطبيب. حدّث الصفحة وحاول مرة أخرى.");
+    }
+  };
+
+  const handleSpecialtyFilter = (value: string) => {
+    setSpecialtyFilter(value);
+    const matchingDoctors = value === "all"
+      ? doctors
+      : doctors.filter((item) => (item.specialtyLabel || item.specialty) === value);
+    if (!matchingDoctors.some((item) => item.id === doctor?.id)) {
+      setMessages([]);
+      if (matchingDoctors[0]) void selectDoctor(matchingDoctors[0]);
+      else setDoctor(null);
+    }
+  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden flex flex-col h-[600px]">
@@ -226,7 +269,7 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
           <span className="text-[11px] font-bold text-slate-500 shrink-0">مجال الطبيب:</span>
           <select
             value={specialtyFilter}
-            onChange={(event) => setSpecialtyFilter(event.target.value)}
+            onChange={(event) => handleSpecialtyFilter(event.target.value)}
             className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-slate-700 bg-slate-50"
           >
             <option value="all">كل التخصصات</option>
@@ -240,7 +283,7 @@ export default function PatientDoctorChat({ patientId, patientName }: PatientDoc
             <button
               key={item.id}
               type="button"
-              onClick={() => setDoctor(item)}
+              onClick={() => void selectDoctor(item)}
               className={`min-w-[150px] p-2.5 rounded-xl border text-right flex items-center gap-2 ${
                 doctor?.id === item.id
                   ? "border-[#0FA3A3] bg-[#0FA3A3]/8"

@@ -261,13 +261,13 @@ export default function App() {
       <footer className="p-6 border-t border-blue-100/50 text-center glass relative z-30 card-shadow-md">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-slate-600 text-[11px] font-sans">
           <span className="font-semibold flex items-center gap-2">
-            نظام التشخيص الطبي المتقدم بمستوى تخرج فائق 
+            مشروع تخرج — نظام متابعة الفحوصات الطبية
             <span className="text-slate-400">•</span>
             تطوير محمد حازم © 2026
           </span>
           <span className="flex items-center gap-2 glass-blue px-4 py-2 rounded-full border border-blue-200 font-bold shadow-sm hover:shadow-md transition-all">
             <Sparkles className="w-4 h-4 text-blue-500 animate-pulse" />
-            <span className="text-blue-700">مدعوم بنماذج الاستنتاج والذكاء الاصطناعي الفوري Gemini Flash</span>
+            <span className="text-blue-700">نتائج أولية بمساعدة الذكاء الاصطناعي وتحتاج مراجعة الطبيب</span>
           </span>
         </div>
       </footer>
