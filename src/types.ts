@@ -92,6 +92,8 @@ export interface MedicalScan {
   storageKey?: string;
   mimeType?: string;
   fileSize?: number;
+  /** Optimistic concurrency version. Increments on each diagnosis edit. */
+  version?: number;
 }
 
 export interface ChatMessage {

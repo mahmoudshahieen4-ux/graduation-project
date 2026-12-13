@@ -2969,9 +2969,17 @@ app.put(
       doctorNotes,
       additionalTests,
       prescriptionReference,
+      version: clientVersion,
     } = req.body || {};
     const reviewStatus =
       approvalStatus === undefined ? "approved" : approvalStatus;
+    // 3B.6 Optimistic concurrency: reject if the scan was edited since the client fetched it
+    const currentVersion = existingScan?.version ?? 1;
+    if (clientVersion !== undefined && clientVersion !== currentVersion) {
+      return res.status(409).json({
+        error: "تم تعديل الفحص من قبل مستخدم آخر. يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى.",
+      });
+    }
     const confidenceValue = Number(confidence);
     const normalConfidenceValue = Number(normalConfidence);
     if (
@@ -3032,9 +3040,20 @@ app.put(
     try {
       if (mongoEnabled) {
         await DiagnosisReviewModel.create(review);
+        // Increment scan version for optimistic concurrency
+        await MedicalScanModel.updateOne(
+          { id: existingScan.id },
+          { $set: { version: currentVersion + 1 } }
+        );
       } else {
         diagnosisReviews.push(review);
         persistJson(diagnosisReviewsFile, diagnosisReviews);
+        // Increment scan version for optimistic concurrency (in-memory mode)
+        const scanIdx = scans.findIndex((item) => item.id === existingScan.id);
+        if (scanIdx !== -1) {
+          scans[scanIdx].version = currentVersion + 1;
+          persistJson(scansFile, scans);
+        }
       }
 
       // Determine physician's specialty for notification details

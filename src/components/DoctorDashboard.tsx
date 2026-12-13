@@ -114,6 +114,8 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
   const [editSeverity, setEditSeverity] = useState<Severity>(Severity.NORMAL);
   const [saveLoading, setSaveLoading] = useState(false);
   const [confidenceWarning, setConfidenceWarning] = useState<string | null>(null);
+  /** 3B.6: tracked version for optimistic concurrency */
+  const [editVersion, setEditVersion] = useState<number | null>(null);
 
   // Delete confirmation modal (replaces window.confirm)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -259,11 +261,14 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
     setEditRecommendedSpecialty(currentDiagnosis?.recommendedSpecialty || "");
     setEditSeverity(currentDiagnosis?.severity || Severity.NORMAL);
     setConfidenceWarning(null);
+    // 3B.6: capture current version for optimistic concurrency
+    setEditVersion(scan.version ?? 1);
   };
 
   // Close Editor dialog
   const handleCloseEditModal = () => {
     setEditingScan(null);
+    setEditVersion(null);
     setConfidenceWarning(null);
   };
 
@@ -300,10 +305,18 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
         findings: findingsArray,
         recommendedSpecialty: editRecommendedSpecialty,
         severity: editSeverity,
-        recommendations: recsArray
+        recommendations: recsArray,
+        // 3B.6: send current version for optimistic concurrency
+        version: editVersion ?? 1,
       });
 
       if (!response.ok) {
+        if (response.status === 409) {
+          const errorData = await response.json().catch(() => ({}));
+          pushToast(errorData.error || "تم تعديل الفحص من قبل مستخدم آخر. يرجى إعادة التحميل.", "error");
+          setEditVersion(null);
+          return;
+        }
         const errorData = await response.json().catch(() => ({}));
         throw new Error(
           errorData.error || "فشلت عملية حفظ التعديلات المقترحة على الخادم."
@@ -311,6 +324,8 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       }
 
       pushToast("تم حفظ التقرير الطبي بنجاح.", "success");
+      // 3B.6: notify that the patient was informed
+      pushToast("تم إشعار المريض بالتعديل.", "success");
       await fetchDashboardData(true);
       handleCloseEditModal();
     } catch (err: any) {
@@ -972,6 +987,39 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
+            </div>
+
+            {/* 3B.6: Field diff panel — AI baseline vs doctor's edited values */}
+            <div className="p-4 border-b border-slate-100 bg-amber-50/40">
+              <h5 className="font-bold text-slate-700 text-[10px] mb-2 flex items-center gap-1">
+                <Edit className="w-3 h-3 text-amber-600" aria-hidden="true" />
+                مقارنة مع النتيجة الأولية للذكاء الاصطناعي
+              </h5>
+              <div className="grid grid-cols-2 gap-2 text-[10px]">
+                <div className="bg-white p-2 rounded border border-slate-200">
+                  <span className="text-slate-400 block">التشخيص الأولي (AI)</span>
+                  <span className="text-slate-800 font-bold break-words">{editingScan.result?.diagnosis || "غير متوفر"}</span>
+                </div>
+                <div className="bg-white p-2 rounded border border-slate-200">
+                  <span className="text-slate-400 block">التشخيص بعد التعديل</span>
+                  <span className="text-slate-800 font-bold break-words text-green-600">{editDiagnosis || "—"}</span>
+                </div>
+                <div className="bg-white p-2 rounded border border-slate-200">
+                  <span className="text-slate-400 block">ثقة الذكاء الاصطناعي (%)</span>
+                  <span className="text-slate-800 font-bold">{editingScan.result?.confidence ?? "—"}</span>
+                </div>
+                <div className="bg-white p-2 rounded border border-slate-200">
+                  <span className="text-slate-400 block">الثقة بعد التعديل (%)</span>
+                  <span className="text-slate-800 font-bold text-green-600">{editConfidence}</span>
+                </div>
+              </div>
+              {editingScan.result?.diagnosis && editDiagnosis &&
+                editingScan.result.diagnosis.trim() !== editDiagnosis.trim() && (
+                <p className="mt-2 text-[10px] text-green-700 font-bold flex items-center gap-1">
+                  <CheckCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  تم تعديل التشخيص عن النتيجة الأولية للذكاء الاصطناعي.
+                </p>
+              )}
             </div>
 
             {/* Modal form */}

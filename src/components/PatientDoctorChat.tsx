@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Send, Loader2, Stethoscope, Phone, Video, Mic, MicOff, X } from "lucide-react";
+import { Send, Loader2, Stethoscope, Phone, Video, Mic, MicOff, X, Volume2, VolumeX } from "lucide-react";
 import { useLiveCall } from "../hooks/useLiveCall";
 import LiveCallModal from "./LiveCallModal";
+import { useSpeech } from "../hooks/useSpeech";
 import { createSpeechRecognition, SpeechRecognitionLike, SpeechRecognitionWindow } from "../lib/speech-recognition";
 import { api } from "../lib/api";
 import { getSocket } from "../lib/socket";
@@ -47,6 +48,12 @@ export default function PatientDoctorChat({ patientId, patientName, assignedDoct
   const voiceCancelledRef = useRef(false);
 
   const call = useLiveCall();
+
+  // 3A.1 — تهيئة هوك التشغيل الصوتي (TTS)
+  const speech = useSpeech();
+  const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
+  // 3A.3 — تشغيل تلقائي لرسائل الطبيب الجديدة (مغلق افتراضياً)
+  const [autoRead, setAutoRead] = useState(false);
 
   const loadDoctorAndMessages = async (doctorId?: string) => {
     setLoading(true);
@@ -110,6 +117,21 @@ export default function PatientDoctorChat({ patientId, patientName, assignedDoct
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // 3A.3: تشغيل تلقائي لآخر رسالة طبيب عند وصولها إذا كان الخيار مفعلاً
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (
+      autoRead &&
+      speech.isSupported &&
+      last &&
+      last.senderRole === "doctor" &&
+      last.id !== playingMessageId
+    ) {
+      speech.speak(last.text);
+      setPlayingMessageId(last.id);
+    }
+  }, [messages, autoRead, speech.isSupported, playingMessageId]);
 
   useEffect(() => {
     return () => {
@@ -320,25 +342,86 @@ export default function PatientDoctorChat({ patientId, patientName, assignedDoct
             لا توجد رسائل بعد. اكتب أول رسالة لطبيبك وهيوصله إشعار بيها.
           </p>
         ) : (
-          messages.map((msg) => (
-            <div key={msg.id} className={`flex ${msg.senderRole === "patient" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                  msg.senderRole === "patient" ? "bg-[#0F2A43] text-white" : "bg-slate-100 text-slate-800"
-                }`}
-              >
-                <p>{msg.text}</p>
-                <span className={`block text-[9px] mt-1 font-mono ${msg.senderRole === "patient" ? "text-white/60" : "text-slate-400"}`}>
-                  {formatTime(msg.sentAt)}
-                </span>
+          messages.map((msg) => {
+            const isDoctor = msg.senderRole === "doctor";
+            const isPlaying = playingMessageId === msg.id && speech.speaking;
+            return (
+              <div key={msg.id} className={`flex ${isDoctor ? "justify-start" : "justify-end"}`}>
+                <div
+                  className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                    isDoctor ? "bg-slate-100 text-slate-800" : "bg-[#0F2A43] text-white"
+                  }`}
+                >
+                  <p>{msg.text}</p>
+                  {isDoctor && (
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          speech.speak(msg.text);
+                          setPlayingMessageId(msg.id);
+                        }}
+                        disabled={isPlaying}
+                        aria-label={isPlaying ? "إيقاف التشغيل الصوتي" : "استماع للرسالة"}
+                        title={isPlaying ? "إيقاف التشغيل الصوتي" : "استماع للرسالة"}
+                        className={`w-7 h-7 rounded-lg border flex items-center justify-center text-[10px] shrink-0 transition-colors ${
+                          isPlaying
+                            ? "bg-rose-50 border-rose-200 text-rose-600"
+                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                        }`}
+                      >
+                        {isPlaying ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                      </button>
+                      {isPlaying && (
+                        <span className="text-[9px] text-rose-600 font-medium">يُتلى…</span>
+                      )}
+                    </div>
+                  )}
+                  <span className={`block text-[9px] mt-1 font-mono ${isDoctor ? "text-slate-400" : "text-white/60"}`}>
+                    {formatTime(msg.sentAt)}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
         <div ref={messagesEndRef} />
       </div>
 
       {error && <p className="px-4 py-2 text-[11px] font-bold text-rose-600 bg-rose-50 border-t border-rose-100">{error}</p>}
+
+      {/* 3A.3 — خيارات التشغيل الصوتي: التشغيل التلقائي وضبط السرعة */}
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[10px] bg-slate-50 border-t border-slate-100">
+        <label className="flex items-center gap-1.5 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={autoRead}
+            onChange={(e) => setAutoRead(e.target.checked)}
+            className="w-3.5 h-3.5 rounded border-slate-300 text-[#0FA3A3] focus:ring-[#0FA3A3] bg-slate-50"
+          />
+          <span className="text-slate-600">تشغيل تلقائي لرسائل الطبيب الجديدة</span>
+        </label>
+        <div className="flex items-center gap-1 shrink-0">
+          <span className="text-slate-500">السرعة:</span>
+          <select
+            value={String(speech.rate)}
+            onChange={(e) => {
+              const r = Number(e.target.value);
+              speech.setRate(r);
+            }}
+            className="w-20 rounded border border-slate-200 bg-slate-50 px-1.5 text-[9px] font-bold text-slate-700"
+          >
+            <option value="0.75">0.75×</option>
+            <option value="1">1×</option>
+            <option value="1.25">1.25×</option>
+          </select>
+        </div>
+        {!speech.isSupported || !speech.hasArabicVoice ? (
+          <span className="text-[9px] text-rose-500">
+            {!speech.hasArabicVoice ? "لا يوجد صوت عربي" : "التشغيل الصوتي غير مدعوم"}
+          </span>
+        ) : null}
+      </div>
 
       <form onSubmit={sendMessage} className="p-4 border-t border-slate-100 space-y-2">
         {listening && (

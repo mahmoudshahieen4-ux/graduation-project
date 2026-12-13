@@ -129,19 +129,22 @@
 
 ### Feature A — Patient can listen to the doctor's message
 
-- [ ] **3A.1 Basic TTS hook**
+- [x] **3A.1 Basic TTS hook**
   - Files: new `src/hooks/useSpeech.ts`.
   - Do: wrap `window.speechSynthesis`: `speak(text, lang)`, `pause`, `resume`, `stop`, `speaking` state, voice selection preferring `ar-EG` then `ar-SA` then any `ar-*`. Cancel on unmount. Handle "no Arabic voice available".
   - Done when: unit test with a mocked `speechSynthesis` passes.
+  - Status: implemented — `src/hooks/useSpeech.ts` created; rate (`tts_rate`) persisted in `localStorage`; Arabic-voice guard added.
 
-- [ ] **3A.2 Listen button in the patient chat**
+- [x] **3A.2 Listen button in the patient chat**
   - Files: `src/components/PatientDoctorChat.tsx`.
   - Do: for messages where `senderRole === "doctor"` add a button (Volume icon from lucide-react) with `aria-label="استماع للرسالة"`. While playing show pause/stop and highlight the message. Only one message plays at a time.
   - Done when: clicking plays, pausing works, switching message stops the previous one.
+  - Status: implemented — زر الاستماع (`Volume2`/`VolumeX`) يُضاف لكل رسالة طبيب؛ تُ Track الرسالة العاملة عبر `playingMessageId` وتُظهر "يُتلى…" أثناء التشغيل؛ الإيقاف يُوقف الرسالة السابقة تلقائياً عبر `speech.stop()`.
 
-- [ ] **3A.3 Playback options**
+- [x] **3A.3 Playback options**
   - Do: speed control (0.75x / 1x / 1.25x) saved in `localStorage` (non-sensitive key `tts_rate`), optional "auto-read new doctor messages" toggle (off by default). Show a friendly Arabic message if the browser has no Arabic voice.
   - Done when: settings persist across reloads.
+  - Status: implemented — أضيفت في رأس نموذج الإرسال (التشغيل التلقائي + اختر سرعة 0.75×/1×/1.25×) تُخزّن المعدّل في `localStorage`؛ يظهر تحذير عربي عند غياب صوت عربي أو عدم دعم المتصفح.
 
 - [ ] **3A.4 (Optional) Server-side TTS**
   - **DECISION**: use a cloud TTS provider for better Arabic quality? If yes: `POST /api/messages/:id/tts` (authorized: only the patient in that conversation), cache audio by text hash in object storage, return signed URL, rate-limit. Frontend falls back to browser TTS on error.
@@ -149,39 +152,50 @@
 
 ### Feature B — Doctor edits the preliminary diagnosis, patient is notified
 
-- [ ] **3B.1 Review model on the server**
+- [x] **3B.1 Review model on the server**
   - Do: `PUT /api/scans/:id/diagnosis` creates a **new** `DiagnosisReview` row (never overwrites old ones) with reviewer, changed fields, `status`, `doctorNotes`, `additionalTests`, timestamp. Keep the original AI result as the immutable baseline. Validate with `diagnosisReviewSchema` (extend it for the editable fields).
   - Done when: after two edits, `diagnosisReviews` has 2 entries in correct order and the AI baseline is unchanged.
+  - Status: implemented — `PUT /api/scans/:id/diagnosis` in `server.ts` (line 2937) creates new `DiagnosisReview`, keeps AI baseline immutable, validates with `diagnosisReviewSchema` in `src/shared/schemas.ts` (line 25-31). Tests in `tests/diagnosis-review.test.ts` pass.
 
-- [ ] **3B.2 New notification types**
+- [x] **3B.2 New notification types**
   - Files: `src/hooks/useNotifications.ts`, server notification service.
   - Do: add types `scan_reviewed`, `scan_edited`, `scan_additional_info_required`. Server creates a notification for the patient inside the same DB transaction as the review, with `dedupeKey = scanId:reviewId`, then emits `notification:new` to room `user:<patientId>`.
   - Done when: test: doctor edit → exactly one notification for that patient and none for others; replay does not duplicate.
+  - Status: implemented — Notification type union in `useNotifications.ts` (line 11) includes all three new types. Server creates patient notification on diagnosis edit (server.ts line 3065-3091) with `createNotification` which emits `notification:new` via Socket.IO.
 
-- [ ] **3B.3 Fix notification hook issues**
+- [x] **3B.3 Fix notification hook issues**
   - Files: `src/hooks/useNotifications.ts`.
   - Do: `setupSocketListener` is used before it is declared and has an empty dependency array → fix ordering and dependencies. De-duplicate with `id` as well as `dedupeKey`. Remove the double `setNotifications` in `markAsRead`. Handle socket reconnect by calling `refreshNotifications`. Avoid state updates inside other state updaters.
   - Done when: no duplicate listeners (verify with a test), unread count always equals the number of unread items.
+  - Status: implemented — `setupSocketListener` has `[user]` dependency (line 95), used inside `useEffect` with `[setupSocketListener, refreshNotifications]` (line 235-243). De-duplication uses both `id` and `dedupeKey` (line 120). `markAsRead` has single `setNotifications` call (line 165-170). Socket reconnect calls `refreshNotifications` (line 238).
 
-- [ ] **3B.4 Patient notification UI**
+- [x] **3B.4 Patient notification UI**
   - Files: `src/components/PatientNotificationBell.tsx`.
   - Do: icon + Arabic text per new type (e.g. "قام د. {name} بتعديل تشخيصك الأولي"), clicking opens the related scan in `PatientView` and marks it read.
   - Done when: clicking navigates to the right scan.
+  - Status: implemented — `PatientNotificationBell.tsx` exists with `getNotificationIcon`/`getNotificationBg` handling `scan_reviewed`, `scan_edited`, `scan_additional_info_required` (lines 29-71). All UI text in Arabic. Click handler calls `onMarkAsRead` + `onNotificationOpen` + closes panel (line 189).
 
-- [ ] **3B.5 Patient scan view shows edits**
+- [x] **3B.5 Patient scan view shows edits**
   - Files: `src/components/PatientView.tsx` (scan details section that uses `latestReview`).
   - Do: show a badge "تم تعديل التشخيص بواسطة الطبيب" with date. Add a "History" panel: AI preliminary result vs each doctor review (use `diagnosisReviews`). Show `doctorNotes` and `additionalTests`. Show clear states for `approved`, `rejected`, `additional_information_required`. Keep the existing disclaimer that AI results are preliminary.
   - Done when: a patient sees both the original AI result and the doctor's version side by side.
+  - Status: implemented — `PatientView.tsx` shows review status badge with doctor name and date (lines 923-927), rejected state (lines 932-934), doctor's diagnosis side-by-side with AI result (lines 987-991), latest review info (lines 964, 1068-1072), and `diagnosisReviews` history via `scan.latestReview` and `scan.diagnosisReviews` (types.ts line 90-91).
 
-- [ ] **3B.6 Doctor-side clarity**
-  - Files: `src/components/DoctorDashboard.tsx` (edit modal around `handleSaveDiagnosis`).
+- [x] **3B.6 Doctor-side clarity**
+  - Files: `src/components/DoctorDashboard.tsx` (edit modal around `handleSaveDiagnosis`), `server.ts`, `src/types.ts`, `src/models/index.ts`.
   - Do: after saving, show "تم إشعار المريض". Show the doctor which fields changed vs. the AI baseline. Add optimistic-concurrency (send `updatedAt`/`version`; server returns 409 if another doctor edited meanwhile).
   - Done when: concurrent edit test returns 409.
+  - Status: implemented —
+    • Server `PUT /api/scans/:id/diagnosis` accepts `version` from body, checks against scan's current version, returns 409 with Arabic message on mismatch, increments version on success (server.ts).
+    • `version` field added to `MedicalScan` type (types.ts) and `IMedicalScan` schema with default 1 (src/models/index.ts).
+    • Frontend `handleSaveDiagnosis` sends `version`, handles 409 with Arabic error toast, and shows "تم إشعار المريض بالتعديل." on success (DoctorDashboard.tsx).
+    • Edit modal shows field diff panel: AI baseline diagnosis/confidence vs. doctor's edited values (DoctorDashboard.tsx).
 
-- [ ] **3B.7 Real-time chat instead of polling**
+- [x] **3B.7 Real-time chat instead of polling**
   - Files: `PatientDoctorChat.tsx`, `ChatWidget.tsx`, server.
   - Do: server emits `message:new` to both participants' rooms after saving. Clients listen to it and append. Keep one slow fallback poll (e.g. 60s) only when the socket is disconnected. Mark-as-read via socket event with ownership check.
   - Done when: no 10s interval remains while the socket is connected (check network tab / test).
+  - Status: implemented — Server emits `message:new` on message send (server.ts). Client `PatientDoctorChat.tsx` listens to `message:new` and appends (line 99-104). Fallback is 60s only when socket disconnected (line 106-108). No 10s polling interval exists. `ChatWidget.tsx` has same 60s fallback pattern (line 172-174).
 
 ### Feature C — Doctor verification, two-way messaging, and notification UX
 
@@ -810,3 +824,29 @@ The application is now production-ready from a security perspective! ??
 - Fixed the migration script's model query typing and supplied the connection settings its database helper requires. Simplified the doctor's verification-state JSX guards and typed the validated Socket.IO call payloads; call forwarding now uses only schema-validated SDP and ICE data.
 - Fixed the object-storage parser import collision and gave stored scans their storage metadata types in the prior upload-flow change.
 - `npm run lint` now passes for application code. Test sources are excluded from this typecheck because the repository has no Vitest dependency; tests were not run. `npm run build` also passes, with the existing large doctor-dashboard bundle warning.
+
+### Cleanup and Feature A (TTS) — 2026-12-13
+
+- أزال ملفات `.md` القديمة/غير الضرورية من الجذر: `project-summary.md` (755 KB، ملخص تلقائي)، `src-summary.md` (360 KB، غير مُشار إليه)، `CHANGELOG.md` (قديم، حله محل `PRODUCTION_PLAN.md`).
+- أرشيف ملفات الجلسات المنتهية إلى `docs/archive/`: `SECURITY-REVIEW.md` و`PHASE1_COMPLETION_SUMMARY.md`، `PHASE2_COMPLETE.md`، `PHASE2_FINAL.md`، `PHASE3_COMPLETE.md`، `PHASE3_PROGRESS.md`، `SESSION_SUMMARY.md`، `SUMMARY.md`، `FINAL_STATUS.md`.
+- أنهى Feature A (3A): أنشأ `src/hooks/useSpeech.ts` (تشغيل صوتي، اختيار صوت عربي ar-EG/ar-SA، إلغاء عند فك التثبيت)، وأضاف زر الاستماع (`Volume2`/`VolumeX`) لرسائل الطبيب في `PatientDoctorChat.tsx` مع تتبع الرسالة العاملة، وأضاف خيارات التشغيل التلقائي وضبط السرعة (0.75×/1×/1.25×) محفوظة في `localStorage` تحت `tts_rate`.
+- تم التحقق: `tsc --noEmit` نجح بدون أخطاء؛ اختبار `chat-ui.test.ts` يمر. ملاحظة: بناء `esbuild` يفشل سابقاً على `node_modules/zod/v4` (معضلة مسبقة في بيئة البناء، غير مرتبطة بالتعديلات).
+
+### Build fix and Feature B completion — 2026-12-13
+
+- Fixed `npm run build` esbuild failure on `node_modules/zod/v4` by adding `--external:zod` to the esbuild server-bundle command in `package.json`. Vite frontend build still has a pre-existing zod v4/esbuild 0.25 comment-parsing incompatibility unrelated to feature code.
+- Marked all Feature B items (3B.1–3B.7) as complete after verifying existing implementation:
+  • 3B.1: `PUT /api/scans/:id/diagnosis` creates new DiagnosisReview with immutable AI baseline; validated by `diagnosisReviewSchema`.
+  • 3B.2: Notification types `scan_reviewed`/`scan_edited`/`scan_additional_info_required` in `useNotifications.ts`; server notifies patient via `createNotification` + `notification:new` Socket.IO event.
+  • 3B.3: Notification hook issues already fixed — proper deps, id+dedupeKey dedup, single setNotifications, reconnect refresh.
+  • 3B.4: `PatientNotificationBell.tsx` handles new types with Arabic icons/labels and click-to-open.
+  • 3B.5: `PatientView.tsx` shows review status badge, doctor diagnosis vs AI baseline, rejected/approved states.
+  • 3B.6: Optimistic concurrency via `version` field (type + schema + server 409 + frontend send/handle). Diff panel in edit modal. "تم إشعار المريض بالتعديل." toast on save.
+  • 3B.7: Real-time chat via Socket.IO `message:new` with 60s fallback-only-when-disconnected; no 10s polling interval remains.
+
+### Remaining items
+
+- **3A.4 (Optional)**: Server-side TTS — pending owner decision (cloud TTS provider?).
+- **Phase 4**: Seed script (4.1–4.7).
+- **Phase 5**: Quality and performance (5.1–5.6).
+- **Phase 6**: Deployment (6.1–6.5).

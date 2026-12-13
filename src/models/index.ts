@@ -154,6 +154,8 @@ export interface IMedicalScan extends Document {
   reviewedBy?: string;
   reviewedByName?: string;
   reviewedAt?: string;
+  /** Optimistic concurrency version. Increments on each diagnosis edit. */
+  version?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -211,6 +213,8 @@ const scanSchema = new Schema<IMedicalScan>(
     reviewedBy: String,
     reviewedByName: String,
     reviewedAt: String,
+    /** Optimistic concurrency version. Increments on each diagnosis edit. */
+    version: { type: Number, default: 1 },
   },
   { 
     timestamps: true,
