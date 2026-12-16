@@ -33,6 +33,7 @@ import {
   resolveDemoEnabled,
   resolveJwtSecret,
 } from "./src/security/auth-config";
+import { createRefreshTokenStore } from "./src/lib/refresh-token-store";
 import { parseGeminiAnalysis } from "./src/security/gemini-analysis";
 import { registerPatientRecordRoutes } from "./routes/patientRecords";
 import { matchesSpecialty, SPECIALTY_KEYS } from "./src/shared/specialties";
@@ -173,6 +174,7 @@ import {
   SpecialtyModel as SpecialtyModelTyped,
   DoctorVerificationModel as DoctorVerificationModelTyped,
   ConsentModel as ConsentModelTyped,
+  RefreshTokenModel,
   connectDatabase as connectDB,
 } from "./src/models/index";
 
@@ -918,8 +920,23 @@ const JWT_AUDIENCE = "medical-app";
 const ACCESS_TOKEN_EXPIRY = "15m"; // Short-lived access token
 const REFRESH_TOKEN_EXPIRY = "7d"; // Long-lived refresh token
 
-// Step 1.4: Store active refresh tokens (in-memory for now - should be Redis/DB in production)
-const refreshTokens = new Map<string, { userId: string; expiresAt: number }>();
+const refreshTokenStore = createRefreshTokenStore(() => mongoEnabled, {
+  async insert(token) {
+    await RefreshTokenModel.create(token);
+  },
+  async consume(jti, userId, now) {
+    const token = await RefreshTokenModel.findOneAndDelete()
+      .where("jti", jti)
+      .where("userId", userId)
+      .where("expiresAt")
+      .gt(now.getTime())
+      .lean();
+    return Boolean(token);
+  },
+  async delete(jti) {
+    await RefreshTokenModel.deleteOne().where("jti", jti);
+  },
+});
 
 async function signAccessToken(userId: string): Promise<string> {
   const jti = crypto.randomUUID();
@@ -937,7 +954,11 @@ async function signRefreshToken(userId: string): Promise<string> {
   const jti = crypto.randomUUID();
   const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
 
-  refreshTokens.set(jti, { userId, expiresAt });
+  await refreshTokenStore.insert({
+    jti,
+    userId,
+    expiresAt: new Date(expiresAt),
+  });
 
   return await new SignJWT({ sub: userId, type: "refresh" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
@@ -982,8 +1003,8 @@ function clearAuthCookies(res: express.Response): void {
   res.clearCookie("refresh_token");
 }
 
-function revokeRefreshToken(jti: string): void {
-  refreshTokens.delete(jti);
+async function revokeRefreshToken(jti: string): Promise<void> {
+  await refreshTokenStore.delete(jti);
 }
 
 async function verifyToken(
@@ -1467,7 +1488,7 @@ app.post("/api/auth/logout", requireAuth as any, async (req, res) => {
     if (req.cookies?.refresh_token) {
       const payload = await verifyToken(req.cookies.refresh_token);
       if (payload?.jti) {
-        revokeRefreshToken(payload.jti);
+        await revokeRefreshToken(payload.jti);
       }
     }
 
@@ -1498,13 +1519,13 @@ app.post("/api/auth/refresh", async (req, res) => {
       return res.status(401).json({ error: "Refresh token غير صالح" });
     }
 
-    // Check if token is still valid (not revoked)
-    const tokenData = refreshTokens.get(payload.jti);
-    if (
-      !tokenData ||
-      tokenData.userId !== payload.sub ||
-      Date.now() > tokenData.expiresAt
-    ) {
+    // Atomically consume the token so it cannot be used twice.
+    const tokenIsValid = await refreshTokenStore.consume(
+      payload.jti,
+      payload.sub,
+      new Date(),
+    );
+    if (!tokenIsValid) {
       clearAuthCookies(res);
       return res.status(401).json({ error: "Refresh token منتهي الصلاحية" });
     }
@@ -1518,8 +1539,7 @@ app.post("/api/auth/refresh", async (req, res) => {
     // Issue new access token
     const newAccessToken = await signAccessToken(user.id);
 
-    // Optionally rotate refresh token (best practice)
-    revokeRefreshToken(payload.jti);
+    // Rotate the refresh token after consuming the old one.
     const newRefreshToken = await signRefreshToken(user.id);
 
     setAuthCookies(res, newAccessToken, newRefreshToken);

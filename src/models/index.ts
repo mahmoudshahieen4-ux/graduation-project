@@ -693,6 +693,31 @@ consentSchema.index({ userId: 1, createdAt: -1 });
 export const ConsentModel = mongoose.models.Consent || mongoose.model<IConsent>("Consent", consentSchema);
 
 // ==========================================
+// Refresh Token Model
+// ==========================================
+
+export interface IRefreshToken extends Document {
+  jti: string;
+  userId: string;
+  expiresAt: Date;
+}
+
+const refreshTokenSchema = new Schema<IRefreshToken>(
+  {
+    jti: { type: String, required: true, unique: true },
+    userId: { type: String, required: true, index: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { collection: "refresh_tokens" },
+);
+
+refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const RefreshTokenModel =
+  mongoose.models.RefreshToken ||
+  mongoose.model<IRefreshToken>("RefreshToken", refreshTokenSchema);
+
+// ==========================================
 // Database Connection Helper
 // ==========================================
 
@@ -723,6 +748,7 @@ export async function connectDatabase(mongoUri: string, isProduction: boolean, e
       SpecialtyModel.createIndexes(),
       DoctorVerificationModel.createIndexes(),
       ConsentModel.createIndexes(),
+      RefreshTokenModel.createIndexes(),
     ]);
     console.log("✓ Database indexes created");
     
@@ -748,4 +774,5 @@ export const Models = {
   Specialty: SpecialtyModel,
   DoctorVerification: DoctorVerificationModel,
   Consent: ConsentModel,
+  RefreshToken: RefreshTokenModel,
 };
