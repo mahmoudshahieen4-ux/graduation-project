@@ -64,11 +64,22 @@ The seed utility creates fictional accounts and scan records only. Never run it 
 
 ```powershell
 $env:NODE_ENV = "development"
-$env:MONGODB_URI = "mongodb://127.0.0.1:27017/medical-diagnostic-seed"
+$env:SEED_ALLOW_REMOTE_MONGODB = "true"
 npm run seed
 ```
 
-The script refuses `NODE_ENV=production` and remote MongoDB URIs unless `SEED_ALLOW_REMOTE_MONGODB=true` is explicitly set for an isolated staging database. It creates 300 doctors across every configured specialty, 2,000 patients, 10,000 scans, review histories, conversations, and notifications. Test-only identities use `@seed.test`; the common password is printed by the script. `npm run seed -- --reset` removes only those seed users and records before rebuilding them.
+Load `MONGODB_URI` and `SEED_PASSWORD` from a secret manager into the local process environment without echoing either value. Use only an isolated staging Atlas database. The script refuses `NODE_ENV=production`, requires explicit `SEED_ALLOW_REMOTE_MONGODB=true` for a remote URI, and creates 50 fake doctors (two per configured specialty), 2,000 patients, 10,000 scans, reviews, conversations, and notifications. All accounts use the supplied `SEED_PASSWORD`, which is never printed. `npm run seed -- --reset` removes only the `@seed.test` users and associated records before rebuilding them.
+
+## Production admin bootstrap
+
+The API deliberately disables demo login and public admin registration in production. To create the initial admin, load `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, and `MONGODB_URI` from a secure secret manager into the environment. The password must be at least 12 characters. Then run the explicit one-time command:
+
+```powershell
+$env:NODE_ENV = "production"
+npm run create-admin
+```
+
+The command normalizes the email, stores only a bcrypt hash, never prints the password, and closes the MongoDB connection. It is idempotent: an existing admin is reported as `Admin already exists.`; it refuses to change the role of an existing non-admin account. After creation, use the normal `/api/auth/login` flow to verify the admin account. Never place the password in shell history or commit it to the repository.
 
 Install k6 separately, seed an isolated development/staging database, then supply the first patient and doctor shown by the seed output:
 
@@ -76,11 +87,10 @@ Install k6 separately, seed an isolated development/staging database, then suppl
 $env:BASE_URL = "https://staging.example.test"
 $env:SEED_PATIENT_EMAIL = "patient-00001@seed.test"
 $env:SEED_DOCTOR_EMAIL = "doctor-0001@seed.test"
-$env:SEED_PASSWORD = "DevOnlySeedPass-2026!"
 npm run loadtest
 ```
 
-The load script exercises login, paginated scan listing, a doctor diagnosis edit, and patient messaging. It limits itself to one virtual user and five iterations to avoid triggering application rate limits. It checks the scan-list p95 target of 500 ms; run against staging and record the actual result below before treating the target as verified. Never share load-test credentials or output containing cookies.
+Load `SEED_PASSWORD` from the same secure environment used by the seed command. The load script exercises login, paginated scan listing, a doctor diagnosis edit, and patient messaging. It limits itself to one virtual user and five iterations to avoid triggering application rate limits. It checks the scan-list p95 target of 500 ms; run against staging and record the actual result below before treating the target as verified. Never share load-test credentials or output containing cookies.
 
 ### Latest load-test result
 

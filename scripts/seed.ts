@@ -1,6 +1,8 @@
 import { fakerAR } from "@faker-js/faker";
 import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import {
@@ -21,15 +23,16 @@ import { getStorage } from "../src/storage/index.ts";
 const SEED = 20261213;
 const SEED_PREFIX = "seed-";
 const SEED_EMAIL_DOMAIN = "@seed.test";
-const FIXED_PASSWORD = "DevOnlySeedPass-2026!";
 const ANCHOR_DATE = new Date("2026-12-01T00:00:00.000Z");
-const DOCTORS_PER_SPECIALTY = 12;
+export const DOCTORS_PER_SPECIALTY = 2;
 const PATIENT_COUNT = 2_000;
 const SCAN_COUNT = 10_000;
 const SEED_PLACEHOLDER_KEY = "seed/placeholder.svg";
 
 fakerAR.seed(SEED);
 dotenv.config({ quiet: true, override: false });
+
+class SeedScriptError extends Error {}
 
 const scanTypes = [
   { scanType: "X-Ray", kind: "xray" as const },
@@ -45,17 +48,7 @@ const reviewStatuses = [
 ] as const;
 const verificationStatuses = [
   "approved",
-  "approved",
-  "approved",
-  "approved",
-  "approved",
-  "approved",
-  "approved",
-  "approved",
   "pending",
-  "pending",
-  "rejected",
-  "suspended",
 ] as const;
 
 function stableId(category: string, index: number): string {
@@ -126,10 +119,10 @@ async function deleteSeedData(): Promise<void> {
   await getStorage().delete(SEED_PLACEHOLDER_KEY);
 }
 
-async function seedData(): Promise<void> {
+async function seedData(password: string): Promise<void> {
   const doctors: Array<Record<string, unknown>> = [];
   const doctorsBySpecialty = new Map<string, Array<Record<string, unknown>>>();
-  const passwordHash = await bcrypt.hash(FIXED_PASSWORD, 12);
+  const passwordHash = await bcrypt.hash(password, 12);
   let doctorIndex = 0;
 
   for (const specialty of SPECIALTY_KEYS) {
@@ -296,7 +289,6 @@ async function seedData(): Promise<void> {
   console.log(`Seeded ${doctors.length} doctors across ${SPECIALTY_KEYS.length} specialties.`);
   console.log(`Seeded ${patients.length} patients, ${scans.length} scans, ${reviews.length} reviews.`);
   console.log(`Seeded ${conversations.length} conversations and ${notifications.length} notifications.`);
-  console.log(`Shared development-only password: ${FIXED_PASSWORD}`);
   console.log(`Admin: admin${SEED_EMAIL_DOMAIN}`);
   console.log(`Patient: patient-00001${SEED_EMAIL_DOMAIN}`);
   for (const specialty of SPECIALTY_KEYS) {
@@ -307,19 +299,33 @@ async function seedData(): Promise<void> {
 
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === "production") {
-    throw new Error("Seed script is disabled when NODE_ENV=production.");
+    throw new SeedScriptError(
+      "لا يُسمح بتشغيل أداة البيانات التجريبية في بيئة الإنتاج.",
+    );
   }
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri) {
-    throw new Error("Set MONGODB_URI to a development or isolated staging database.");
+    throw new SeedScriptError(
+      "اضبط MONGODB_URI لقاعدة تطوير أو staging معزولة.",
+    );
+  }
+  const seedPassword = process.env.SEED_PASSWORD;
+  if (!seedPassword || seedPassword.length < 12) {
+    throw new SeedScriptError(
+      "اضبط SEED_PASSWORD على كلمة مرور لا تقل عن 12 حرفاً.",
+    );
   }
   if (!/^mongodb(\+srv)?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?=[:/]|$)/i.test(mongoUri) &&
       process.env.SEED_ALLOW_REMOTE_MONGODB !== "true") {
-    throw new Error("Remote database seeding requires SEED_ALLOW_REMOTE_MONGODB=true.");
+    throw new SeedScriptError(
+      "يتطلب تعبئة قاعدة MongoDB البعيدة ضبط SEED_ALLOW_REMOTE_MONGODB=true.",
+    );
   }
 
   const connected = await connectDatabase(mongoUri, false, false);
-  if (!connected) throw new Error("Could not connect to the configured seed database.");
+  if (!connected) {
+    throw new SeedScriptError("تعذر الاتصال بقاعدة البيانات المحددة.");
+  }
   initializeStorage(createStorageAdapterFromEnv(process.env, false));
   const existingUsers = await UserModel.countDocuments()
     .where("email")
@@ -332,14 +338,24 @@ async function main(): Promise<void> {
     return;
   }
 
-  await seedData();
+  await seedData(seedPassword);
 }
 
-main()
-  .catch((error: unknown) => {
-    console.error("Synthetic seed failed:", error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await mongoose.disconnect();
-  });
+const invokedPath = process.argv[1]
+  ? pathToFileURL(resolve(process.argv[1])).href
+  : "";
+
+if (import.meta.url === invokedPath) {
+  main()
+    .catch((error: unknown) => {
+      console.error(
+        error instanceof SeedScriptError
+          ? error.message
+          : "تعذر إنشاء البيانات التجريبية. تحقق من إعدادات الاتصال والتخزين.",
+      );
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await mongoose.disconnect();
+    });
+}
