@@ -51,7 +51,7 @@ export default function App() {
     const savedUser = localStorage.getItem("med_user");
     
     // Try to restore session from cookie by calling /api/auth/me
-    api.get("/api/auth/me", { skipAuth: true })
+    api.get("/api/auth/me")
       .then(async response => {
         if (response.status === 401) {
           // No valid session - clear any stale localStorage and stay on login page
