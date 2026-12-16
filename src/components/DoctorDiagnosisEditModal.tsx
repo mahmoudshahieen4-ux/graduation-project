@@ -65,13 +65,13 @@ export default function DoctorDiagnosisEditModal({
             </div>
             <div>
               <h4 id="edit-dialog-title" className="font-extrabold text-slate-850 text-sm">محرر التقييم الطبي المستقل للطبيب</h4>
-              <p className="text-[10px] text-slate-400 font-bold">مراجعة يدوية للمريض: {scan.patientName} (أشعة {scan.scanType})</p>
+              <p className="text-[10px] text-slate-600 font-bold">مراجعة يدوية للمريض: {scan.patientName} (أشعة {scan.scanType})</p>
             </div>
           </div>
           <button
             onClick={onClose}
             aria-label="إغلاق نافذة التعديل"
-            className="p-2 text-slate-400 hover:text-slate-800 bg-slate-100/50 border border-slate-200 rounded-xl transition-colors cursor-pointer"
+            className="p-2 text-slate-400 hover:text-slate-800 bg-slate-100/50 border border-slate-200 rounded-xl transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -116,6 +116,7 @@ export default function DoctorDiagnosisEditModal({
                 id="diagnosis-input"
                 type="text"
                 required
+                autoFocus
                 value={diagnosis}
                 onChange={(event) => setDiagnosis(event.target.value)}
                 placeholder="مثال: التهاب رئوي حاد بالفص الأيمن"
@@ -147,7 +148,7 @@ export default function DoctorDiagnosisEditModal({
                 value={confidence}
                 onChange={(event) => setConfidence(Number(event.target.value))}
                 aria-invalid={!!confidenceWarning}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-center font-mono text-xs"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
             <div className="space-y-1">
@@ -161,7 +162,7 @@ export default function DoctorDiagnosisEditModal({
                 value={normalConfidence}
                 onChange={(event) => setNormalConfidence(Number(event.target.value))}
                 aria-invalid={!!confidenceWarning}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-center font-mono text-xs"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
             <div className="space-y-1">
@@ -170,7 +171,7 @@ export default function DoctorDiagnosisEditModal({
                 id="severity-select"
                 value={severity}
                 onChange={(event) => setSeverity(event.target.value as Severity)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-850 text-right text-xs"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-850 text-right text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
                 <option value={Severity.NORMAL}>سليم عادي (Normal)</option>
                 <option value={Severity.MILD}>خفيف الاستقرار (Mild)</option>
@@ -208,7 +209,7 @@ export default function DoctorDiagnosisEditModal({
                 value={findings}
                 onChange={(event) => setFindings(event.target.value)}
                 placeholder="ملاحظة أولى&#10;ملاحظة ثانية"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-right text-xs leading-relaxed"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-right text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
             <div className="space-y-1">
@@ -219,7 +220,7 @@ export default function DoctorDiagnosisEditModal({
                 value={recommendations}
                 onChange={(event) => setRecommendations(event.target.value)}
                 placeholder="توصية علاجية أولى&#10;توصية علاجية ثانية"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-right text-xs leading-relaxed"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-right text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
           </div>
@@ -228,14 +229,14 @@ export default function DoctorDiagnosisEditModal({
             <button
               type="button"
               onClick={onClose}
-              className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200/85 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer transition-colors"
+              className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200/85 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
             >
               إلغاء التعديل
             </button>
             <button
               type="submit"
               disabled={saveLoading || !!confidenceWarning}
-              className="py-2.5 px-5 bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
+              className="py-2.5 px-5 bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-55 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
             >
               <Save className="w-4 h-4" aria-hidden="true" />
               <span>{saveLoading ? "جاري الحفظ للتاريخ سحابياً..." : "حفظ والمصادقة على التقرير الطبي"}</span>

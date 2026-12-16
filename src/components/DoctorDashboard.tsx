@@ -129,7 +129,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
 
         {/* Last updated + manual refresh */}
         <div className="flex flex-col items-center sm:items-end gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-mono" aria-live="polite">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 font-mono" aria-live="polite">
             <Clock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
               {lastUpdated ? `آخر تحديث: ${formatLastUpdated(lastUpdated)}` : "لم يتم التحديث بعد"}
@@ -139,7 +139,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
             onClick={() => refreshDashboard()}
             disabled={refreshing}
             aria-label="تحديث بيانات لوحة التحكم الآن"
-            className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>{refreshing ? "جاري التحديث..." : "تحديث الآن"}</span>
@@ -206,14 +206,14 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
               <button
                 onClick={cancelDeleteScan}
                 disabled={deleteLoading}
-                className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200/85 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer transition-colors disabled:opacity-50"
+                className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200/85 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl cursor-pointer transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
               >
                 إلغاء
               </button>
               <button
                 onClick={confirmDeleteScan}
                 disabled={deleteLoading}
-                className="py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors disabled:opacity-60 flex items-center gap-1.5"
+                className="py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors disabled:opacity-60 flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{deleteLoading ? "جاري الحذف..." : "تأكيد الحذف"}</span>

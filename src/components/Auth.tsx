@@ -595,7 +595,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                  className="absolute left-3 top-2.5 text-slate-500 hover:text-slate-300 focus:outline-none"
+                  className="absolute left-3 top-2.5 text-slate-500 hover:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 focus:ring-offset-slate-900"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4.5 h-4.5" />
@@ -627,7 +627,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     aria-label={showConfirmPassword ? "إخفاء تأكيد كلمة المرور" : "إظهار تأكيد كلمة المرور"}
-                    className="absolute left-3 top-2.5 text-slate-500 hover:text-slate-300 focus:outline-none"
+                    className="absolute left-3 top-2.5 text-slate-500 hover:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 focus:ring-offset-slate-900"
                   >
                     {showConfirmPassword ? (
                       <EyeOff className="w-4.5 h-4.5" />

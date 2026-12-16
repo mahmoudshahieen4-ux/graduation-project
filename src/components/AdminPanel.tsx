@@ -565,6 +565,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
             <select
               value={verificationStatus}
               onChange={(event) => { setVerificationStatus(event.target.value); setVerificationPage(1); }}
+              aria-label="تصفية طلبات التحقق حسب الحالة"
               className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs"
             >
               <option value="all">كل الحالات</option>
@@ -651,7 +652,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
         <div className="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-slate-500 text-xs font-bold">التحليل الذكي</span>
-            <span className="text-teal-600 text-xs font-extrabold block mt-2">تحليل أولي للفحوصات</span>
+            <span className="text-teal-700 text-xs font-extrabold block mt-2">تحليل أولي للفحوصات</span>
           </div>
           <div className="p-3 bg-teal-50 text-teal-600 rounded-2xl border border-teal-100/40">
             <Cpu className="w-6 h-6" />

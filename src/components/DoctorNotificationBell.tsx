@@ -104,7 +104,7 @@ export function DoctorNotificationBell({
           setShowPanel(!showPanel);
         }}
         className="relative flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-50 to-blue-50 hover:from-teal-100 hover:to-blue-100 border border-teal-200/50 shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer group"
-        aria-label="الإشعارات الطبية"
+        aria-label={`الإشعارات الطبية${unreadCount > 0 ? ` ${unreadCount > 9 ? "9+" : unreadCount}` : ""}`}
       >
         <Bell className={`w-5 h-5 text-teal-600 transition-transform duration-300 ${showPanel ? 'rotate-12' : 'group-hover:rotate-12'}`} />
         

@@ -735,7 +735,7 @@ export async function connectDatabase(mongoUri: string, isProduction: boolean, e
   }
 
   try {
-    await mongoose.connect(mongoUri);
+    await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10_000 });
     console.log("✓ MongoDB connected successfully");
     
     // Create indexes

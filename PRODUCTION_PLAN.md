@@ -269,7 +269,7 @@
 - [x] **5.2 Split large components**
   - Do: split `DoctorDashboard.tsx` and `PatientView.tsx` into focused components (scan list, scan details, edit modal, chat panel, stats). Behavior unchanged.
   - Done when: each file under ~400 lines; all tests still pass.
-  - Status: complete — `DoctorDashboard.tsx` is 259 lines and `PatientView.tsx` is 389 lines. Dashboard data/state moved to `useDoctorDashboardController`; doctor stats, scans, verification, and diagnosis editing plus patient scan, chat, notification, sidebar, and section UI are separate modules. Verified TypeScript, production build, 47/47 Node tests, and 4/4 Playwright/Axe tests.
+  - Status: complete — `DoctorDashboard.tsx` is 245 lines and `PatientView.tsx` is 356 lines. Dashboard data/state moved to `useDoctorDashboardController`; doctor stats, scans, verification, and diagnosis editing plus patient scan, chat, notification, sidebar, and section UI are separate modules. Verified TypeScript, production build, 69/69 Node tests, and 8/8 Playwright/Axe tests.
 
 - [x] **5.3 Performance**
   - Do: reduce heavy blur/animation on mobile (`prefers-reduced-motion`), lazy-load charts and modals, virtualize long lists, set image `loading="lazy"`.
@@ -279,12 +279,12 @@
 - [ ] **5.4 Tests**
   - Do: Vitest unit tests (hooks, parsers, access control); Playwright E2E for the full flow: register → upload scan → AI result → doctor edits → patient gets notification → patient listens to doctor chat message.
   - Done when: CI runs both and passes.
-  - Status: Playwright + axe are configured and 4/4 demo/auth/accessibility tests pass, including a patient dashboard scan with no critical/serious violations. Node test suite is 47/47. Full browser medical-flow E2E remains.
+  - Status: Playwright + axe are configured; 8/8 demo/auth/accessibility tests pass, including keyboard operation of the password reveal, doctor dashboard refresh, and diagnosis editor. Node test suite is 69/69. The HTTP smoke flow has mock-server coverage; full browser medical-flow E2E and a real isolated-staging smoke run remain.
 
 - [ ] **5.5 Accessibility and RTL**
   - Do: check contrast, keyboard navigation, focus states in modals, `aria-label`s on icon buttons, correct `dir`/`lang`.
   - Done when: axe scan shows no critical issues on main screens.
-  - Status: page `lang="ar"` and `dir="rtl"` are set; login and patient Axe scans have no critical/serious violations, and authenticated Lighthouse accessibility scores are 100 for doctor and patient. Patient report headings, select labeling, and contrast were improved; keyboard and focus checks remain.
+  - Status: page `lang="ar"` and `dir="rtl"` are set; full Axe scans of login, patient, doctor, and admin screens plus the diagnosis dialog report no critical/serious violations. Authenticated Lighthouse accessibility scores are 100 for doctor and patient. Keyboard/focus tests cover password visibility, dashboard refresh, and diagnosis editing, but a full audit of all main-screen controls remains.
 
 - [x] **5.6 Error handling**
   - Do: a React error boundary, consistent Arabic error messages, central handling for 401/403/429 in `apiClient` (no silent failures).
@@ -874,7 +874,7 @@ The application is now production-ready from a security perspective! ??
 ### Remaining items
 
 - **Phase 4**: 4.1–4.6 implemented but awaiting verification against isolated MongoDB; 4.7 awaits k6 on staging.
-- **Phase 5**: 5.1, 5.2, 5.3, and 5.6 completed. 5.4 full medical-flow E2E and 5.5 keyboard/focus checks remain.
+- **Phase 5**: 5.1, 5.2, 5.3, and 5.6 completed. 5.4 full medical-flow E2E remains; the HTTP smoke test has mock coverage but still needs a real staging run. 5.5 has key-control keyboard/focus coverage, while the full main-screen audit remains.
 - **Phase 6**: Render Free is selected for staging. Deployment remains blocked on creating the hosted service, allowing Render's outbound ranges in MongoDB Atlas, and configuring Atlas/R2 secrets and `ALLOWED_ORIGINS`. Docker CLI is unavailable in the current work environment, so Compose startup cannot be verified.
 
 ### step 5.1 — 2026-12-16 — Data fetching migration
@@ -920,3 +920,10 @@ The application is now production-ready from a security perspective! ??
 - Vercel builds now require an HTTPS API origin; a Vercel-style production build passed with a test origin, and an invalid localhost origin was rejected.
 - The configured Atlas cluster remains unreachable from this environment. Render is selected but has not been deployed; database, `ALLOWED_ORIGINS`, cookie, and S3 settings must be configured in the Render service before staging can be verified.
 - Verified TypeScript, all 47 Node tests, the production build, and all 4 Playwright/Axe tests.
+
+### Production accessibility audit — 2026-12-16
+
+- Extended Axe coverage to patient, doctor, and admin demo screens and enabled full color-contrast checks on login and the diagnosis dialog.
+- Fixed low-contrast labels and notification accessible-name/select-label issues found by the audit; stabilized scans to wait for entry animations to finish.
+- Verified `npm test` (69/69), `npm run lint`, `npm run build`, and all 8 Playwright/Axe tests.
+- Live MongoDB, Render, storage, seed/load, and production smoke checks still require isolated staging and owner-managed credentials.

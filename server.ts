@@ -876,8 +876,13 @@ async function connectDatabase() {
 
   // Connect using the new models with proper schemas and indexes
   const connected = await connectDB(MONGODB_URI, IS_PRODUCTION, ENABLE_DEMO);
-  if (!connected && IS_PRODUCTION) {
-    throw new Error("Failed to connect to MongoDB in production");
+  if (!connected) {
+    if (IS_PRODUCTION) {
+      throw new Error("Failed to connect to MongoDB in production");
+    }
+    mongoEnabled = false;
+    console.warn("MongoDB unavailable; continuing with in-memory demo storage.");
+    return;
   }
 
   // Seed demo data if needed
