@@ -16,11 +16,11 @@ The system uses the **StorageAdapter** interface with two implementations:
    - Returns `/api/storage/:key` URLs
    - Directory traversal protection built-in
 
-2. **S3StorageAdapter** (Production - commented template)
+2. **S3StorageAdapter** (Production)
    - Compatible with AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces
    - Generates presigned URLs with configurable expiry
-   - See commented code in `src/storage/index.ts` for implementation
-   - Requires `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`
+   - Uses server-side AWS SDK credentials or the host's workload identity
+   - Production startup fails unless S3 storage is configured
 
 ### Database Schema
 
@@ -99,7 +99,8 @@ Enforced at `/api/storage/:key`:
 
 ### Signed URLs
 - LocalDiskAdapter: returns `/api/storage/:key` (checked on each request)
-- S3Adapter: generates presigned URLs with 1-hour expiry (no server check needed)
+- S3StorageAdapter: generates presigned URLs with the requested expiry, capped at 7 days
+- Keep buckets private and configure provider-side encryption at rest and lifecycle/retention policies
 
 ### Rate Limiting
 Upload endpoints use `uploadLimiter` (Step 1.6)
@@ -135,26 +136,14 @@ npx ts-node scripts/migrate-to-storage.ts
 
 ### Using AWS S3
 
-1. Install dependencies:
-```bash
-npm install @aws-sdk/client-s3 @aws-sdk/s3-request-presigner
-```
-
-2. Uncomment `S3StorageAdapter` in `src/storage/index.ts`
-
-3. Set environment variables:
+Set these server-side environment variables:
 ```env
+STORAGE_DRIVER=s3
 AWS_REGION=us-east-1
-AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
-AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
 S3_BUCKET_NAME=medical-diagnosis-files
 ```
 
-4. Update `server.ts` initialization:
-```typescript
-import { S3StorageAdapter } from "./src/storage";
-initializeStorage(new S3StorageAdapter());
-```
+Use a host-provided IAM role/workload identity where available instead of long-lived access keys. If static credentials are required, configure `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` in the deployment secret store, never in the frontend or repository.
 
 ### Using Cloudflare R2
 
@@ -162,6 +151,7 @@ initializeStorage(new S3StorageAdapter());
 
 2. Environment variables:
 ```env
+STORAGE_DRIVER=s3
 S3_REGION=auto
 S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
 S3_ACCESS_KEY_ID=<r2-access-key>
@@ -169,7 +159,7 @@ S3_SECRET_ACCESS_KEY=<r2-secret-key>
 S3_BUCKET_NAME=medical-diagnosis-files
 ```
 
-3. Same initialization as above
+3. Configure the values in the server's environment/secret store.
 
 ### Using MinIO (Self-hosted)
 

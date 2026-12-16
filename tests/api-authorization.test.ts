@@ -14,13 +14,32 @@ async function request(baseUrl: string, route: string, token: string, method = "
   const response = await fetch(`${baseUrl}${route}`, {
     method,
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(token.startsWith("access_token=")
+        ? { Cookie: token }
+        : { Authorization: `Bearer ${token}` }),
       ...(body === undefined ? {} : { "Content-Type": "application/json" })
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+
+async function login(baseUrl: string, route: string, body: unknown): Promise<any> {
+  const response = await fetch(`${baseUrl}${route}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const headers = response.headers as Headers & { getSetCookie?: () => string[] };
+  const setCookies = headers.getSetCookie?.() || [response.headers.get("set-cookie") || ""];
+  const accessCookie = setCookies
+    .map((cookie) => cookie.split(";")[0])
+    .find((cookie) => cookie.startsWith("access_token="));
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(accessCookie, "login should set the httpOnly access cookie");
+  return { ...result, token: accessCookie };
 }
 
 async function waitForServer(baseUrl: string, child: ChildProcess): Promise<void> {
@@ -38,8 +57,10 @@ async function waitForServer(baseUrl: string, child: ChildProcess): Promise<void
 }
 
 function connectSocket(baseUrl: string, token?: string): Promise<Socket> {
+  const isCookie = Boolean(token?.startsWith("access_token="));
   const socket = createSocketClient(baseUrl, {
-    auth: token ? { token } : {},
+    auth: token && !isCookie ? { token } : {},
+    extraHeaders: token && isCookie ? { Cookie: token } : {},
     reconnection: false,
     timeout: 5_000
   });
@@ -159,37 +180,31 @@ test("doctor APIs enforce assigned-patient and call ownership authorization", as
   });
 
   await waitForServer(baseUrl, child);
+  assert.equal((await fetch(`${baseUrl}/healthz`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/readyz`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/auth/logout`, {
+    method: "POST",
+    headers: { Origin: "https://untrusted.example" },
+  })).status, 403);
 
-  const adminLogin = await fetch(`${baseUrl}/api/auth/demo`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role: "admin" })
-  }).then(response => response.json());
-  const doctorOneLogin = await fetch(`${baseUrl}/api/auth/demo`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role: "doctor" })
-  }).then(response => response.json());
-  const doctorTwoLogin = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "doctor-2@test.invalid", password: "test-only-password" })
-  }).then(response => response.json());
-  const pendingDoctorLogin = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "pending-doctor@test.invalid", password: "test-only-password" })
-  }).then(response => response.json());
-  const patientLogin = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "patient@medical.ai", password: "123456" })
-  }).then(response => response.json());
-  const patientThreeLogin = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "ali@medical.ai", password: "123456" })
-  }).then(response => response.json());
+  const adminLogin = await login(baseUrl, "/api/auth/demo", { role: "admin" });
+  const doctorOneLogin = await login(baseUrl, "/api/auth/demo", { role: "doctor" });
+  const doctorTwoLogin = await login(baseUrl, "/api/auth/login", {
+    email: "doctor-2@test.invalid",
+    password: "test-only-password",
+  });
+  const pendingDoctorLogin = await login(baseUrl, "/api/auth/login", {
+    email: "pending-doctor@test.invalid",
+    password: "test-only-password",
+  });
+  const patientLogin = await login(baseUrl, "/api/auth/login", {
+    email: "patient@medical.ai",
+    password: "123456",
+  });
+  const patientThreeLogin = await login(baseUrl, "/api/auth/login", {
+    email: "ali@medical.ai",
+    password: "123456",
+  });
 
   assert.ok(adminLogin.token);
   assert.ok(doctorOneLogin.token);
@@ -452,6 +467,12 @@ test("doctor APIs enforce assigned-patient and call ownership authorization", as
   const doctorOneScans = await request(baseUrl, "/api/scans?patientId=pat-1", doctorOneLogin.token);
   assert.equal(doctorOneScans.status, 200);
   assert.ok(doctorOneScans.body.some((scan: any) => scan.id === "scan-patient-1"));
+
+  const consent = await request(baseUrl, "/api/consent", patientLogin.token, "POST", {
+    consentType: "ai_analysis",
+    granted: true,
+  });
+  assert.equal(consent.status, 200);
 
   const patientScansBeforeUnavailableAnalysis = await request(baseUrl, "/api/scans?patientId=pat-1", patientLogin.token);
   const analysisUnavailable = await request(baseUrl, "/api/diagnose", patientLogin.token, "POST", {

@@ -1,7 +1,7 @@
 // Step 1.4: Secure API client with httpOnly cookies
 // Tokens are now stored in httpOnly cookies, not localStorage
 
-const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE) || "";
+const API_BASE = ((typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE) || "").replace(/\/$/, "");
 
 interface ApiRequestInit extends RequestInit {
   skipAuth?: boolean;
@@ -13,7 +13,15 @@ export async function apiClient(
 ): Promise<Response> {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   const isRelative = url.startsWith("/");
-  const isSameOrigin = isRelative || url.startsWith(window.location.origin) || url.startsWith(API_BASE);
+  const requestInput = isRelative && API_BASE ? new URL(url, API_BASE).toString() : input;
+  const requestUrl = typeof requestInput === "string"
+    ? requestInput
+    : requestInput instanceof URL
+      ? requestInput.href
+      : requestInput.url;
+  const requestOrigin = new URL(requestUrl, window.location.origin).origin;
+  const apiOrigin = API_BASE ? new URL(API_BASE, window.location.origin).origin : "";
+  const isSameOrigin = requestOrigin === window.location.origin || requestOrigin === apiOrigin;
 
   const headers = new Headers(init?.headers);
   
@@ -24,7 +32,18 @@ export async function apiClient(
     credentials: isSameOrigin ? 'include' : 'same-origin',
   };
 
-  const response = await fetch(input, fetchInit);
+  const response = await fetch(requestInput, fetchInit);
+
+  if (typeof window !== "undefined" && [401, 403, 429].includes(response.status) && !init?.skipAuth) {
+    const messages: Record<number, string> = {
+      401: "انتهت الجلسة أو أن تسجيل الدخول غير صالح.",
+      403: "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
+      429: "تم تجاوز حد المحاولات المسموح به. يرجى المحاولة لاحقاً.",
+    };
+    window.dispatchEvent(new CustomEvent("app:api-error", {
+      detail: { status: response.status, message: messages[response.status] },
+    }));
+  }
 
   // Step 1.4: Handle 401 - clear only non-sensitive client-side data
   // Cookies are cleared by the server

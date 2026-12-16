@@ -349,7 +349,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
 
   // ---------- واجهة المستخدم ----------
   return (
-    <div
+    <main
       className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans text-right"
       dir="rtl"
     >
@@ -379,10 +379,10 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
         {/* T2.9: Show demo buttons only when demoEnabled is true */}
         {demoEnabled && (
           <div className="p-5 bg-slate-900/60 border-b border-slate-800/40 text-slate-300">
-            <h3 className="text-xs font-bold text-slate-300 mb-3 mr-1 flex items-center gap-2">
+            <h2 className="text-xs font-bold text-slate-300 mb-3 mr-1 flex items-center gap-2">
               <span className="w-2 h-2 bg-teal-400 rounded-full animate-pulse"></span>
               دخول تجريبي فوري (بنقرة واحدة):
-            </h3>
+            </h2>
             <div className="grid grid-cols-3 gap-2.5">
               <button
                 onClick={() => handleQuickLogin(UserRole.DOCTOR)}
@@ -594,6 +594,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                   className="absolute left-3 top-2.5 text-slate-500 hover:text-slate-300 focus:outline-none"
                 >
                   {showPassword ? (
@@ -625,6 +626,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    aria-label={showConfirmPassword ? "إخفاء تأكيد كلمة المرور" : "إظهار تأكيد كلمة المرور"}
                     className="absolute left-3 top-2.5 text-slate-500 hover:text-slate-300 focus:outline-none"
                   >
                     {showConfirmPassword ? (
@@ -681,6 +683,6 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

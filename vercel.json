@@ -1,19 +1,11 @@
 {
-    "version": 2,
-    "builds": [
-        {
-            "src": "dist/server.cjs",
-            "use": "@vercel/node"
-        },
-        {
-            "src": "dist/**/*",
-            "use": "@vercel/static"
-        }
-    ],
-    "routes": [
-        {
-            "src": "/(.*)",
-            "dest": "dist/server.cjs"
-        }
-    ]
+  "version": 2,
+  "buildCommand": "npm run build:client",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }

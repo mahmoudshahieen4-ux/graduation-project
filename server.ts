@@ -44,6 +44,7 @@ import {
 // Step 2.3: Object storage service
 import { 
   initializeStorage, 
+  createStorageAdapterFromEnv,
   getStorage, 
   generateStorageKey, 
   getExtensionFromMimeType, 
@@ -73,15 +74,32 @@ const IS_PRODUCTION = NODE_ENV === "production";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const MONGODB_URI = process.env.MONGODB_URI || "";
 const JWT_SECRET = resolveJwtSecret(process.env.JWT_SECRET, IS_PRODUCTION);
+const configuredSameSite = (process.env.COOKIE_SAME_SITE || "lax").toLowerCase();
+if (!["lax", "strict", "none"].includes(configuredSameSite)) {
+  throw new Error("COOKIE_SAME_SITE must be lax, strict, or none.");
+}
+const COOKIE_SAME_SITE = configuredSameSite as express.CookieOptions["sameSite"];
 // Step 1.7: Demo mode automatically disabled in production via resolveDemoEnabled()
 // Returns false when IS_PRODUCTION is true, regardless of ENABLE_DEMO env var
 const ENABLE_DEMO = resolveDemoEnabled(process.env.ENABLE_DEMO, IS_PRODUCTION);
 // Step 1.10: Privacy policy version for consent tracking
 const PRIVACY_POLICY_VERSION = "1.0.0";
 // T3.2: CORS whitelist - defaults to localhost for development
-const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
-  : ["http://localhost:3000", "http://localhost:5173"];
+const configuredAllowedOrigins = process.env.ALLOWED_ORIGINS
+  ?.split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+if (IS_PRODUCTION && !configuredAllowedOrigins?.length) {
+  throw new Error("ALLOWED_ORIGINS must contain the production frontend origin.");
+}
+const ALLOWED_ORIGINS =
+  configuredAllowedOrigins || ["http://localhost:3000", "http://localhost:5173"];
+if (
+  IS_PRODUCTION &&
+  ALLOWED_ORIGINS.some((origin) => new URL(origin).protocol !== "https:")
+) {
+  throw new Error("Production ALLOWED_ORIGINS entries must use HTTPS.");
+}
 const DEMO_USER_IDS = new Set(["doc-1", "pat-1", "pat-2", "pat-3", "admin-1"]);
 const DEMO_ACCOUNT_EMAILS = new Set([
   "doctor@medical.ai",
@@ -175,8 +193,7 @@ const ConsentModel: any = ConsentModelTyped;
 // ==========================================
 const app = express();
 
-// T2.3: Initialize object storage (local disk for dev, S3 for production)
-initializeStorage();
+initializeStorage(createStorageAdapterFromEnv(process.env, IS_PRODUCTION));
 
 // T3.2: Trust proxy for rate limiting behind reverse proxy
 app.set("trust proxy", 1);
@@ -279,15 +296,7 @@ app.use(
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (mobile apps, Postman, curl, etc.)
-      if (!origin) return callback(null, true);
-
-      // Check against whitelist
-      if (ALLOWED_ORIGINS.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error("Origin not allowed by CORS policy"));
-      }
+      callback(null, !origin || ALLOWED_ORIGINS.includes(origin));
     },
     credentials: true, // Allow cookies
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -296,6 +305,18 @@ app.use(
     maxAge: 86400, // 24 hours preflight cache
   }),
 );
+
+app.use("/api", (req, res, next) => {
+  const origin = req.get("Origin");
+  if (
+    !origin ||
+    ["GET", "HEAD", "OPTIONS"].includes(req.method) ||
+    ALLOWED_ORIGINS.includes(origin)
+  ) {
+    return next();
+  }
+  return res.status(403).json({ error: "مصدر الطلب غير مسموح به." });
+});
 
 // T3.2: Compression
 app.use(compression());
@@ -791,6 +812,19 @@ try {
 let mongoEnabled =
   Boolean(MONGODB_URI) && process.env.DISABLE_MONGODB !== "true";
 
+app.get("/healthz", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
+app.get("/readyz", (_req, res) => {
+  const ready =
+    !IS_PRODUCTION ||
+    (mongoEnabled && mongoose.connection.readyState === 1);
+  res.status(ready ? 200 : 503).json({
+    status: ready ? "ready" : "not_ready",
+  });
+});
+
 // Step 2.2: Use connectDatabase from src/models/index.ts
 async function connectDatabase() {
   if (!mongoEnabled) {
@@ -927,8 +961,8 @@ function setAuthCookies(
 ): void {
   const cookieOptions: express.CookieOptions = {
     httpOnly: true,
-    secure: IS_PRODUCTION, // HTTPS only in production
-    sameSite: "lax", // CSRF protection
+    secure: IS_PRODUCTION || COOKIE_SAME_SITE === "none",
+    sameSite: COOKIE_SAME_SITE,
     path: "/",
   };
 
@@ -1298,6 +1332,9 @@ const apiLimiter = rateLimit({
   message: { error: "تجاوزت الحد المسموح من الطلبات. حاول لاحقاً." },
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) =>
+    process.env.NODE_ENV !== "production" &&
+    (req.path === "/config" || req.path === "/auth/me" || req.path === "/auth/demo"),
 });
 
 // Step 1.3: Track failed login attempts per email (in-memory for now)
@@ -1856,14 +1893,19 @@ app.use("/api", async (req, res, next) => {
 // Medical Specialties
 // ==========================================
 
-app.get("/api/specialties", requireAuth as any, async (req, res) => {
+app.get(
+  "/api/specialties",
+  requireAuth as any,
+  requireRoles(UserRole.PATIENT, UserRole.ADMIN) as any,
+  async (req, res) => {
   if (mongoEnabled) {
     specialties = (await SpecialtyModel.find({ active: true })
       .sort({ nameEn: 1 })
       .lean()) as any;
   }
   res.json(specialties.filter((s) => s.active));
-});
+  },
+);
 
 app.post(
   "/api/specialties",
@@ -4140,7 +4182,11 @@ function doctorConversationMessages(
   );
 }
 
-app.get("/api/doctors", requireAuth as any, async (req, res) => {
+app.get(
+  "/api/doctors",
+  requireAuth as any,
+  requireRoles(UserRole.PATIENT) as any,
+  async (req, res) => {
   const doctors = mongoEnabled
     ? await UserModel.find({
         role: UserRole.DOCTOR,
@@ -4165,7 +4211,8 @@ app.get("/api/doctors", requireAuth as any, async (req, res) => {
     )
     .map(publicUser);
   res.json(visibleDoctors);
-});
+  },
+);
 
 app.get(
   "/api/doctors/me",
@@ -5706,6 +5753,10 @@ async function startServer() {
       "⚠️  MongoDB connection failed:",
       error instanceof Error ? error.message : error,
     );
+    if (IS_PRODUCTION) {
+      process.exitCode = 1;
+      return;
+    }
     console.log("   Continuing in demo mode with in-memory storage.");
     console.log("   To enable MongoDB: Set valid MONGODB_URI in .env file");
     mongoEnabled = false;

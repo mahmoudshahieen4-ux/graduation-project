@@ -2,10 +2,15 @@ node_modules/
 build/
 dist/
 coverage/
+playwright-report/
+test-results/
+.lighthouse-report.json
+.lighthouse-report-*.json
 .DS_Store
 *.log
 .env*
 !.env.example
 data/
 .graduation-demo-data/
+.graduation-lighthouse-data/
 tsconfig.tsbuildinfo

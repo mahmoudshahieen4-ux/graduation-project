@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { User, UserRole, MedicalScan } from "../types";
 import { 
   ShieldAlert, Settings, HardDrive, Cpu, Terminal, Users, 
@@ -108,6 +109,85 @@ export default function AdminPanel({ user }: AdminPanelProps) {
   const [doctorAccountsHasMore, setDoctorAccountsHasMore] = useState(false);
   const [loadingMoreDoctors, setLoadingMoreDoctors] = useState(false);
   const [doctorAccountsError, setDoctorAccountsError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const usersQuery = useQuery({
+    queryKey: ["admin-users", searchQuery],
+    queryFn: async () => {
+      const params = new URLSearchParams({ limit: "50", search: searchQuery });
+      const [usersRes, statsRes] = await Promise.all([
+        api.get(`/api/patients?${params}`),
+        api.get("/api/admin/stats"),
+      ]);
+      if (!usersRes.ok) throw new Error("تعذر تحميل مستخدمي النظام.");
+      const usersData = await usersRes.json();
+      const statsData = statsRes.ok ? await statsRes.json() : { scansCount: 0 };
+      return {
+        items: (usersData.items || usersData) as User[],
+        nextCursor: usersData.nextCursor || null,
+        hasMore: Boolean(usersData.hasMore),
+        scansCount: Number(statsData.scansCount || 0),
+      };
+    },
+  });
+
+  const logsQuery = useQuery({
+    queryKey: ["admin-audit-logs"],
+    queryFn: async () => {
+      const response = await api.get("/api/audit-logs?limit=50");
+      if (!response.ok) throw new Error("تعذر تحميل سجل التدقيق.");
+      const data = await response.json();
+      return {
+        items: (data.items || data) as AuditLogRecord[],
+        nextCursor: data.nextCursor || null,
+        hasMore: Boolean(data.hasMore),
+      };
+    },
+  });
+
+  const verificationsQuery = useQuery({
+    queryKey: ["admin-verifications", verificationStatus, verificationSearch, verificationFrom, verificationTo],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        limit: "10",
+        status: verificationStatus,
+        search: verificationSearch,
+        from: verificationFrom,
+        to: verificationTo,
+      });
+      const response = await api.get(`/api/admin/doctor-verifications?${params}`);
+      if (!response.ok) throw new Error("تعذر تحميل طلبات التحقق.");
+      const data = await response.json();
+      return {
+        items: data.requests as DoctorVerificationRequest[],
+        total: Number(data.total || 0),
+        nextCursor: data.nextCursor || null,
+        hasMore: Boolean(data.hasMore),
+      };
+    },
+  });
+
+  const doctorsQuery = useQuery({
+    queryKey: ["admin-doctors", doctorFilterStatus, doctorSearch, doctorSpecialty, doctorFrom, doctorTo],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        status: doctorFilterStatus,
+        search: doctorSearch,
+        specialty: doctorSpecialty,
+        from: doctorFrom,
+        to: doctorTo,
+        limit: "20",
+      });
+      const response = await api.get(`/api/admin/doctors?${params}`);
+      if (!response.ok) throw new Error("تعذر تحميل حسابات الأطباء.");
+      const data = await response.json();
+      return {
+        items: (data.items || data) as AdminDoctor[],
+        nextCursor: data.nextCursor || null,
+        hasMore: Boolean(data.hasMore),
+      };
+    },
+  });
 
   // T2.10: Fetch stats from unified admin endpoint instead of hardcoding presets
   const fetchUsers = async (cursor?: string, append = false) => {
@@ -224,7 +304,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "تعذر تحديث حالة الطبيب.");
-    await fetchDoctorAccounts();
+    await queryClient.invalidateQueries({ queryKey: ["admin-doctors"] });
   };
 
   const openVerification = async (id: string) => {
@@ -260,36 +340,51 @@ export default function AdminPanel({ user }: AdminPanelProps) {
     }
     const updated = await response.json();
     setSelectedVerification(updated);
-    await fetchVerifications(1);
-    await fetchDoctorAccounts();
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin-verifications"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-doctors"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-audit-logs"] }),
+    ]);
   };
 
   useEffect(() => {
-    fetchLogs();
-    fetchVerifications(1).catch(console.error);
-    fetchDoctorAccounts().catch((error: Error) => setDoctorAccountsError(error.message));
-  }, []);
-
+    if (!usersQuery.data) return;
+    setUsersList(usersQuery.data.items);
+    setUsersCursor(usersQuery.data.nextCursor);
+    setUsersHasMore(usersQuery.data.hasMore);
+    setScansCount(usersQuery.data.scansCount);
+  }, [usersQuery.data]);
+  useEffect(() => setLoading(usersQuery.isPending), [usersQuery.isPending]);
   useEffect(() => {
-    const timer = setTimeout(() => fetchUsers().catch(console.error), 250);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
+    if (!logsQuery.data) return;
+    setLogs(logsQuery.data.items);
+    setLogsCursor(logsQuery.data.nextCursor);
+    setLogsHasMore(logsQuery.data.hasMore);
+    setLogsError(logsQuery.isError ? "تعذر تحميل سجل التدقيق." : null);
+  }, [logsQuery.data, logsQuery.isError]);
   useEffect(() => {
-    const timer = setTimeout(() => fetchVerifications(1).catch(console.error), 250);
-    return () => clearTimeout(timer);
-  }, [verificationStatus, verificationSearch, verificationFrom, verificationTo]);
-
+    if (!verificationsQuery.data) return;
+    setVerificationRequests(verificationsQuery.data.items);
+    setVerificationTotal(verificationsQuery.data.total);
+    setVerificationPage(1);
+    setVerificationCursor(verificationsQuery.data.nextCursor);
+    setVerificationsHasMore(verificationsQuery.data.hasMore);
+  }, [verificationsQuery.data]);
   useEffect(() => {
-    const timer = setTimeout(() => fetchDoctorAccounts().catch((error: Error) => setDoctorAccountsError(error.message)), 250);
-    return () => clearTimeout(timer);
-  }, [doctorFilterStatus, doctorSearch, doctorSpecialty, doctorFrom, doctorTo]);
+    if (!doctorsQuery.data) return;
+    setDoctorAccounts(doctorsQuery.data.items);
+    setDoctorAccountsCursor(doctorsQuery.data.nextCursor);
+    setDoctorAccountsHasMore(doctorsQuery.data.hasMore);
+    setDoctorAccountsError(doctorsQuery.isError ? "تعذر تحميل حسابات الأطباء." : null);
+  }, [doctorsQuery.data, doctorsQuery.isError]);
 
   const handleRefresh = () => {
-    fetchUsers();
-    fetchLogs();
-    fetchVerifications(1).catch(console.error);
-    fetchDoctorAccounts().catch((error: Error) => setDoctorAccountsError(error.message));
+    void Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-audit-logs"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-verifications"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-doctors"] }),
+    ]);
   };
 
   const filteredUsers = usersList.filter(u => 

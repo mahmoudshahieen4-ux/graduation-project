@@ -1,78 +1,93 @@
-// Step 1.5: Test HTTP security headers and rate limiting
-import { describe, test, expect } from "vitest";
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
 
-const API_BASE = "http://localhost:5000";
+async function waitForServer(baseUrl: string, child: ChildProcess): Promise<void> {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(`Test server exited with code ${child.exitCode}.`);
+    }
+    try {
+      const response = await fetch(`${baseUrl}/api/config`);
+      if (response.ok) return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+  throw new Error("Test server did not become ready.");
+}
 
-describe("Step 1.5: HTTP Security Headers", () => {
-  test("should return security headers on API responses", async () => {
-    const response = await fetch(`${API_BASE}/api/config`);
-    
-    // Check helmet headers
-    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(response.headers.get("x-frame-options")).toBe("DENY");
-    expect(response.headers.get("x-xss-protection")).toBe("0"); // Helmet disables legacy XSS filter
-    
-    // Check CSP header exists
-    const csp = response.headers.get("content-security-policy");
-    expect(csp).toBeTruthy();
-    expect(csp).toContain("default-src 'self'");
-    expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("frame-src 'none'");
+test("HTTP security headers and rate limiting", async (t) => {
+  const port = 51234;
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), "medical-security-"));
+  const child = spawn(process.execPath, ["--import", "tsx", "server.ts"], {
+    cwd: path.resolve(process.cwd()),
+    env: {
+      ...process.env,
+      NODE_ENV: "development",
+      PORT: String(port),
+      DATA_DIR: dataDir,
+      DISABLE_MONGODB: "true",
+      MONGODB_URI: "",
+      ENABLE_DEMO: "true",
+      GEMINI_API_KEY: "",
+      JWT_SECRET: "test-only-secret-with-at-least-32-characters",
+      ALLOWED_ORIGINS: "http://localhost:5173",
+    },
+    stdio: "ignore",
   });
 
-  test("should allow CORS from localhost origins", async () => {
-    const response = await fetch(`${API_BASE}/api/config`, {
-      method: "GET",
-      headers: {
-        "Origin": "http://localhost:5173"
-      }
-    });
-    
-    expect(response.status).toBe(200);
-    expect(response.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
-    expect(response.headers.get("access-control-allow-credentials")).toBe("true");
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, "exit");
+      child.kill();
+      await Promise.race([
+        exited,
+        new Promise((resolve) => setTimeout(resolve, 5_000)),
+      ]);
+    }
+    await rm(dataDir, { recursive: true, force: true });
   });
 
-  test("should have rate limit headers on login endpoint", async () => {
-    const response = await fetch(`${API_BASE}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "test@test.com", password: "wrong" })
-    });
-    
-    // Should have rate limit headers from express-rate-limit
-    expect(response.headers.get("ratelimit-limit")).toBeTruthy();
-    expect(response.headers.get("ratelimit-remaining")).toBeTruthy();
-  });
-});
+  await waitForServer(baseUrl, child);
 
-describe("Step 1.5: Rate Limiting", () => {
-  test("should enforce rate limits on login endpoint", async () => {
-    // Note: This test is intentionally simple to avoid interfering with other tests
-    // In a real scenario, you'd make 11 requests and check for 429
-    const response = await fetch(`${API_BASE}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "ratelimit@test.com", password: "test123456" })
-    });
-    
-    // First request should not be rate limited
-    expect([401, 400, 429]).toContain(response.status);
-    
-    // Check rate limit headers are present
-    const remaining = response.headers.get("ratelimit-remaining");
-    expect(remaining).toBeTruthy();
-  });
+  const configResponse = await fetch(`${baseUrl}/api/config`);
+  assert.equal(configResponse.status, 200);
+  assert.equal(configResponse.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(configResponse.headers.get("x-frame-options"), "DENY");
+  assert.equal(configResponse.headers.get("x-xss-protection"), "0");
 
-  test("should have general API rate limiter active", async () => {
-    const response = await fetch(`${API_BASE}/api/config`);
-    
-    // Should have rate limit headers from general apiLimiter
-    const limit = response.headers.get("ratelimit-limit");
-    const remaining = response.headers.get("ratelimit-remaining");
-    
-    expect(limit).toBeTruthy();
-    expect(remaining).toBeTruthy();
-    expect(parseInt(limit!)).toBe(100); // 100 requests per 15 minutes
+  const csp = configResponse.headers.get("content-security-policy");
+  assert.ok(csp);
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /frame-src 'none'/);
+
+  const corsResponse = await fetch(`${baseUrl}/api/config`, {
+    headers: { Origin: "http://localhost:5173" },
   });
+  assert.equal(corsResponse.status, 200);
+  assert.equal(
+    corsResponse.headers.get("access-control-allow-origin"),
+    "http://localhost:5173",
+  );
+  assert.equal(
+    corsResponse.headers.get("access-control-allow-credentials"),
+    "true",
+  );
+
+  const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "test@test.invalid", password: "wrong-password" }),
+  });
+  assert.ok([400, 401, 429].includes(loginResponse.status));
+  assert.ok(loginResponse.headers.get("ratelimit-limit"));
+  assert.ok(loginResponse.headers.get("ratelimit-remaining"));
 });

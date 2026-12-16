@@ -13,7 +13,19 @@ export default defineConfig(() => {
     },
     build: {
       // T2.12: Removed external: ['react-is'] - recharts needs it bundled for browser
-      rollupOptions: {},
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes("node_modules/recharts") || id.includes("node_modules/d3-")) {
+              return "charts";
+            }
+            if (id.includes("node_modules/react") || id.includes("node_modules/react-dom")) {
+              return "react-vendor";
+            }
+            return undefined;
+          },
+        },
+      },
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',

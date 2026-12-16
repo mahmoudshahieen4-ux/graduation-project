@@ -3,7 +3,8 @@ import { spawn } from "node:child_process";
 import { relative, resolve } from "node:path";
 
 const projectRoot = process.cwd();
-const demoDataDir = resolve(projectRoot, ".graduation-demo-data");
+const demoDataName = process.env.DEMO_DATA_DIR || ".graduation-demo-data";
+const demoDataDir = resolve(projectRoot, demoDataName);
 const demoDataRelativePath = relative(projectRoot, demoDataDir);
 const resetDemoData = process.argv.includes("--reset");
 const tsxCli = resolve(projectRoot, "node_modules", "tsx", "dist", "cli.mjs");
@@ -14,7 +15,7 @@ if (!existsSync(tsxCli)) {
 }
 
 if (resetDemoData) {
-  if (demoDataRelativePath !== ".graduation-demo-data" || demoDataRelativePath.startsWith("..")) {
+  if (!demoDataRelativePath.startsWith(".graduation-") || demoDataRelativePath.startsWith("..")) {
     throw new Error("رفض حذف مسار بيانات تجريبية غير متوقع.");
   }
   rmSync(demoDataDir, { recursive: true, force: true });
@@ -34,8 +35,14 @@ const demoServer = spawn(
       ENABLE_DEMO: "true",
       DATA_DIR: demoDataDir,
       PORT: port,
-      ALLOWED_ORIGINS: `http://localhost:${port},http://127.0.0.1:${port}`,
+      ALLOWED_ORIGINS: [
+        `http://localhost:${port}`,
+        `http://127.0.0.1:${port}`,
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
+      ].join(","),
       JWT_SECRET: "graduation-demo-local-secret-never-use-in-production",
+      VITE_API_BASE: `http://localhost:${port}`,
     },
   },
 );

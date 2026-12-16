@@ -9,13 +9,22 @@ async function request(baseUrl: string, url: string, token?: string, method = "G
   const response = await fetch(baseUrl + url, {
     method,
     headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(token?.startsWith("access_token=")
+        ? { Cookie: token }
+        : token
+          ? { Authorization: `Bearer ${token}` }
+          : {}),
       ...(body ? { "Content-Type": "application/json" } : {})
     },
     body: body ? JSON.stringify(body) : undefined
   });
+  const headers = response.headers as Headers & { getSetCookie?: () => string[] };
+  const setCookies = headers.getSetCookie?.() || [response.headers.get("set-cookie") || ""];
+  const accessCookie = setCookies
+    .map(cookie => cookie.split(";")[0])
+    .find(cookie => cookie.startsWith("access_token="));
   const text = await response.text();
-  return { status: response.status, body: text ? JSON.parse(text) : null };
+  return { status: response.status, body: text ? JSON.parse(text) : null, token: accessCookie };
 }
 
 async function waitForServer(baseUrl: string, child: ChildProcess) {
@@ -68,7 +77,17 @@ test("doctor verification workflow persists request and reaches admin decision",
     assert.equal(registration.status, 201);
     assert.equal(registration.body.user.verificationStatus, "pending");
     assert.equal(registration.body.user.reviewedBy, undefined);
-    const doctorToken = registration.body.token;
+    const doctorToken = registration.token;
+    assert.ok(doctorToken);
+    const documents = [
+      { name: "doctorate.pdf", category: "doctorate" },
+      { name: "certification.pdf", category: "certification" },
+      { name: "syndicate-card.pdf", category: "syndicate_card" },
+    ].map(document => ({
+      ...document,
+      mimeType: "application/pdf",
+      dataUrl: "data:application/pdf;base64,JVBERi0xLjQK",
+    }));
 
     const submit = await request(baseUrl, "/api/doctor-verifications", doctorToken, "POST", {
       specialty: "cardiology",
@@ -76,11 +95,7 @@ test("doctor verification workflow persists request and reaches admin decision",
       licenseNumber: "LIC-1001",
       professionalInfo: "استشاري أمراض القلب بخبرة سريرية.",
       yearsOfExperience: 12,
-      documents: [{
-        name: "license.pdf",
-        mimeType: "application/pdf",
-        dataUrl: "data:application/pdf;base64,JVBERi0xLjQK"
-      }]
+      documents
     });
     assert.equal(submit.status, 201);
     assert.equal(submit.body.status, "pending");
@@ -92,17 +107,14 @@ test("doctor verification workflow persists request and reaches admin decision",
       licenseNumber: "LIC-1001",
       professionalInfo: "طلب مكرر",
       yearsOfExperience: 12,
-      documents: [{
-        name: "license.pdf",
-        mimeType: "application/pdf",
-        dataUrl: "data:application/pdf;base64,JVBERi0xLjQK"
-      }]
+      documents
     });
     assert.equal(duplicate.status, 409);
 
     const adminLogin = await request(baseUrl, "/api/auth/demo", undefined, "POST", { role: "admin" });
     assert.equal(adminLogin.status, 200);
-    const adminToken = adminLogin.body.token;
+    const adminToken = adminLogin.token;
+    assert.ok(adminToken);
 
     const queue = await request(baseUrl, "/api/admin/doctor-verifications?status=pending&page=1&pageSize=10", adminToken);
     assert.equal(queue.status, 200);

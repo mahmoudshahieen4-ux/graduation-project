@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Socket } from "socket.io-client";
 import { User } from "../types";
 import { getSocket } from "../lib/socket";
@@ -40,25 +41,16 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const socketRef = useRef<Socket | null>(null);
+  const queryClient = useQueryClient();
 
-  // Initial fetch of notifications via REST API
-  const loadNotifications = useCallback(async () => {
-    if (!user) {
-      setNotifications([]);
-      setUnreadCount(0);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const response = await api.get(`/api/notifications?limit=30`);
-
+  const notificationsQuery = useQuery({
+    queryKey: ["notifications", user?.id],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const response = await api.get("/api/notifications?limit=30");
       if (!response.ok) throw new Error("فشل تحميل الإشعارات");
-
       const data = await response.json();
-      // Normalize to our Notification interface
-      const normalized: Notification[] = (data.items || data).map((n: any) => ({
+      const items: Notification[] = (data.items || data).map((n: any) => ({
         id: n.id,
         recipient: n.recipient,
         recipientId: n.recipientId,
@@ -72,24 +64,24 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
         dedupeKey: n.dedupeKey,
         details: n.details,
       }));
+      return {
+        items,
+        nextCursor: data.nextCursor || null,
+        hasMore: Boolean(data.hasMore),
+      };
+    },
+  });
 
-      setNotifications((current) => {
-        const loadedIds = new Set(normalized.map((notification) => notification.id));
-        const liveOnly = current.filter((notification) => !loadedIds.has(notification.id));
-        return [...liveOnly, ...normalized]
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-          .slice(0, 30);
-      });
-      setNextCursor(data.nextCursor || null);
-      setHasMore(Boolean(data.hasMore));
-    } catch (err: any) {
-      setError(err.message || "حدث خطأ أثناء تحميل الإشعارات");
+  // Initial fetch of notifications via REST API
+  const loadNotifications = useCallback(async () => {
+    if (!user) {
       setNotifications([]);
       setUnreadCount(0);
-    } finally {
       setLoading(false);
+      return;
     }
-  }, [user]);
+    await queryClient.invalidateQueries({ queryKey: ["notifications", user.id] });
+  }, [queryClient, user]);
 
   // Setup Socket.IO listener for real-time updates
   const setupSocketListener = useCallback(() => {
@@ -233,6 +225,25 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
   }, [notifications]);
 
   useEffect(() => {
+    if (!notificationsQuery.data) return;
+    const loaded = notificationsQuery.data.items;
+    setNotifications((current) => {
+      const loadedIds = new Set(loaded.map((notification) => notification.id));
+      const liveOnly = current.filter((notification) => !loadedIds.has(notification.id));
+      return [...liveOnly, ...loaded]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 30);
+    });
+    setNextCursor(notificationsQuery.data.nextCursor);
+    setHasMore(notificationsQuery.data.hasMore);
+  }, [notificationsQuery.data]);
+
+  useEffect(() => setLoading(notificationsQuery.isPending), [notificationsQuery.isPending]);
+  useEffect(() => {
+    setError(notificationsQuery.isError ? "فشل تحميل الإشعارات" : null);
+  }, [notificationsQuery.isError]);
+
+  useEffect(() => {
     const cleanup = setupSocketListener();
     const socket = socketRef.current;
     socket?.on("connect", refreshNotifications);
@@ -252,11 +263,6 @@ export function useNotifications({ user }: { user: User | null }): UseNotificati
       : notifications;
     return type ? list.filter((n) => n.type === type) : list;
   }), [notifications]);
-
-  // Effect: load notifications on mount
-  useEffect(() => {
-    loadNotifications();
-  }, [loadNotifications]);
 
   return {
     notifications,

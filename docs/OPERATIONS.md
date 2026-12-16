@@ -58,6 +58,67 @@ Compare the restored collection counts with the source backup manifest, inspect 
 
 For the current object-storage migration, review `scripts/migrate-to-storage.ts` and `docs/STORAGE.md` before execution. The script must be run with the intended database URI and storage configuration; verify both MongoDB records and stored objects after it completes.
 
+## Synthetic staging data and load tests
+
+The seed utility creates fictional accounts and scan records only. Never run it against production or a database containing real patient data.
+
+```powershell
+$env:NODE_ENV = "development"
+$env:MONGODB_URI = "mongodb://127.0.0.1:27017/medical-diagnostic-seed"
+npm run seed
+```
+
+The script refuses `NODE_ENV=production` and remote MongoDB URIs unless `SEED_ALLOW_REMOTE_MONGODB=true` is explicitly set for an isolated staging database. It creates 300 doctors across every configured specialty, 2,000 patients, 10,000 scans, review histories, conversations, and notifications. Test-only identities use `@seed.test`; the common password is printed by the script. `npm run seed -- --reset` removes only those seed users and records before rebuilding them.
+
+Install k6 separately, seed an isolated development/staging database, then supply the first patient and doctor shown by the seed output:
+
+```powershell
+$env:BASE_URL = "https://staging.example.test"
+$env:SEED_PATIENT_EMAIL = "patient-00001@seed.test"
+$env:SEED_DOCTOR_EMAIL = "doctor-0001@seed.test"
+$env:SEED_PASSWORD = "DevOnlySeedPass-2026!"
+npm run loadtest
+```
+
+The load script exercises login, paginated scan listing, a doctor diagnosis edit, and patient messaging. It limits itself to one virtual user and five iterations to avoid triggering application rate limits. It checks the scan-list p95 target of 500 ms; run against staging and record the actual result below before treating the target as verified. Never share load-test credentials or output containing cookies.
+
+### Latest load-test result
+
+- Status: not run; k6 and an isolated MongoDB staging database are not available in the repository environment.
+
+## Staging deployment layout
+
+The selected layout is a static Vercel frontend plus a separately hosted, long-running Node.js API. The API must support Socket.IO/WebSockets; do not deploy `server.ts` as a Vercel serverless function. Keep one API instance until refresh-token revocation and Socket.IO state use shared storage/adapter support.
+
+Configure these values in their respective provider secret/environment settings:
+
+| Variable | Where | Notes |
+| --- | --- | --- |
+| `VITE_API_BASE` | Vercel build environment | HTTPS origin of the persistent API, no trailing slash |
+| `ALLOWED_ORIGINS` | API | Exact HTTPS frontend origin(s), comma-separated |
+| `COOKIE_SAME_SITE` | API | Use `none` when the Vercel and API domains are cross-site; production cookies remain `Secure` and `HttpOnly` |
+| `JWT_SECRET` | API | Unique random secret of at least 32 bytes |
+| `MONGODB_URI` | API and staging seed job | Isolated staging MongoDB database; never use production URI for seed runs |
+| `STORAGE_DRIVER` | API | Set to `s3` |
+| `S3_BUCKET_NAME`, `S3_REGION` | API | Private bucket; set `S3_ENDPOINT` for R2/MinIO-compatible endpoints |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API, if needed | Prefer workload identity/role credentials when supported |
+| `GEMINI_API_KEY` | API | Optional for demo; required only to exercise live AI analysis |
+| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | API | Configure a TURN service for reliable calls across networks |
+
+Set the API provider's health check to `GET /readyz`; `GET /healthz` only indicates that the process is alive. Before connecting Vercel to the API, verify HTTPS, cookie issuance/refresh/logout, CORS from the exact frontend origin, Socket.IO reconnect, signed object URLs, and the staging load test. Use only synthetic fixtures until privacy, clinical-safety, and jurisdiction-specific legal review is complete.
+
+This repository cannot create provider accounts, set deployment secrets, configure DNS, or certify legal/clinical compliance. Those remain owner actions; record the real staging URLs and successful checks here after deployment.
+
+## Local container stack
+
+For an isolated local stack, copy `.env.example` to `.env`, set a unique local `JWT_SECRET` and MinIO username/password, then run:
+
+```powershell
+docker compose up --build
+```
+
+The Compose stack starts the app, MongoDB, and MinIO; MinIO creates the private development bucket on first start. The database and object data use named Docker volumes. These Compose credentials and volumes are for local testing only, not production.
+
 ## Current environment status
 
 The repository environment used for the 2026-12-09 pagination benchmark has no local MongoDB service or MongoDB Database Tools installed. The backup and scratch-restore workflow is documented but has not yet been exercised here; do not treat this as a verified production backup until a restore is completed on an isolated database.

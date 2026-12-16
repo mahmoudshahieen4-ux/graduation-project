@@ -6,14 +6,23 @@
   "scripts": {
     "dev": "tsx server.ts",
     "demo": "node scripts/run-graduation-demo.mjs",
+    "seed": "tsx scripts/seed.ts",
+    "loadtest": "k6 run scripts/load-test.js",
+    "test:e2e": "playwright test",
+    "test:a11y": "playwright test tests/e2e/accessibility.spec.ts",
+    "lighthouse": "node scripts/run-lighthouse.mjs",
+    "build:client": "vite build",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --external:zod --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
     "clean": "rimraf dist",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test --test-force-exit tests/*.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "@google/genai": "^2.16.0",
+    "@tanstack/react-query": "^5.108.7",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
@@ -36,6 +45,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.1.14",
     "@types/bcryptjs": "^2.4.6",
     "@types/cookie-parser": "^1.4.10",
@@ -47,6 +59,7 @@
     "@vitejs/plugin-react": "^5.0.4",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
+    "lighthouse": "^13.8.0",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",

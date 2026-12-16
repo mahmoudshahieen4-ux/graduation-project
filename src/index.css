@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @theme {
@@ -761,6 +760,18 @@ img.loaded {
 }
 
 /* Reduced motion support */
+@media (max-width: 767px) {
+  .patient-view [class*="animate-"] {
+    animation: none !important;
+  }
+
+  .patient-view .blur-2xl,
+  .patient-view .backdrop-blur-sm {
+    filter: none;
+    backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

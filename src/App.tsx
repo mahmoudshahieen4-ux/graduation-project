@@ -12,12 +12,14 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"dashboard">("dashboard");
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [isRestoringSession, setIsRestoringSession] = useState(true);
 
   // Define handleLogout first so it can be used in useEffect
   const handleLogout = async () => {
     try {
       // Call logout endpoint to clear httpOnly cookies
-      await api.post("/api/auth/logout", {});
+      await api.post("/api/auth/logout", {}, { skipAuth: true });
     } catch (error) {
       console.error("Logout request failed:", error);
     }
@@ -29,12 +31,27 @@ export default function App() {
     localStorage.removeItem("med_token");
   };
 
+  useEffect(() => {
+    const handleApiError = (event: Event) => {
+      const detail = (event as CustomEvent<{ status: number; message: string }>).detail;
+      setApiError(detail.message);
+      if (detail.status === 401) {
+        setUser(null);
+        setToken(null);
+        localStorage.removeItem("med_user");
+        localStorage.removeItem("med_token");
+      }
+    };
+    window.addEventListener("app:api-error", handleApiError);
+    return () => window.removeEventListener("app:api-error", handleApiError);
+  }, []);
+
   // Load existing session on boot - with cookie-based auth, verify session via /api/auth/me
   useEffect(() => {
     const savedUser = localStorage.getItem("med_user");
     
     // Try to restore session from cookie by calling /api/auth/me
-    api.get("/api/auth/me")
+    api.get("/api/auth/me", { skipAuth: true })
       .then(async response => {
         if (response.status === 401) {
           // No valid session - clear any stale localStorage and stay on login page
@@ -80,7 +97,8 @@ export default function App() {
             localStorage.removeItem("med_user");
           }
         }
-      });
+      })
+      .finally(() => setIsRestoringSession(false));
   }, []);
 
   useEffect(() => {
@@ -111,6 +129,15 @@ export default function App() {
     
     setActiveTab("dashboard");
   };
+
+  if (isRestoringSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50" role="status" aria-live="polite">
+        <Activity className="w-8 h-8 text-blue-700 animate-spin" aria-hidden="true" />
+        <span className="sr-only">جارٍ استعادة الجلسة...</span>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -243,6 +270,22 @@ export default function App() {
 
       {/* Main Container Stage */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 pb-20">
+        {apiError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 flex items-center justify-between"
+          >
+            <span>{apiError}</span>
+            <button
+              type="button"
+              onClick={() => setApiError(null)}
+              className="rounded-lg px-2 py-1 text-rose-500 hover:bg-rose-100"
+              aria-label="إغلاق رسالة الخطأ"
+            >
+              ×
+            </button>
+          </div>
+        )}
         
         {/* Render View depending on active accounts */}
         <Suspense fallback={<div className="min-h-[400px] flex items-center justify-center text-slate-500">جارٍ تحميل المحتوى...</div>}>

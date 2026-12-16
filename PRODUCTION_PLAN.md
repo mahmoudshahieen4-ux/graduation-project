@@ -146,9 +146,9 @@
   - Done when: settings persist across reloads.
   - Status: implemented — أضيفت في رأس نموذج الإرسال (التشغيل التلقائي + اختر سرعة 0.75×/1×/1.25×) تُخزّن المعدّل في `localStorage`؛ يظهر تحذير عربي عند غياب صوت عربي أو عدم دعم المتصفح.
 
-- [ ] **3A.4 (Optional) Server-side TTS**
-  - **DECISION**: use a cloud TTS provider for better Arabic quality? If yes: `POST /api/messages/:id/tts` (authorized: only the patient in that conversation), cache audio by text hash in object storage, return signed URL, rate-limit. Frontend falls back to browser TTS on error.
-  - Done when: second request for the same message hits the cache.
+- [x] **3A.4 (Optional) Server-side TTS**
+  - **DECISION (2026-12-13)**: declined; retain browser TTS to avoid sending potentially sensitive conversation text to a cloud provider.
+  - Done when: the decision is recorded and the existing browser TTS remains available.
 
 ### Feature B — Doctor edits the preliminary diagnosis, patient is notified
 
@@ -216,36 +216,44 @@
   - Do: ensure scan upload/analysis alerts reach the responsible doctor and patient; support message, analysis, and verification notification types with clear Arabic labels/icons and actionable clicks.
   - Done when: patient and doctor see the correct alert immediately and can open the related record.
 
+### Owner decisions — 2026-12-13
+
+- **Launch scope:** demo and isolated staging only; do not use real patient data or present the AI output as a final diagnosis.
+- **Hosting:** static frontend on Vercel, with the API on a persistent Node.js host that supports Socket.IO/WebSockets. The API provider, domains, and credentials remain owner setup tasks.
+- **Data stack:** retain MongoDB/Mongoose; use MinIO locally and an S3-compatible private bucket in production. Do not migrate to PostgreSQL.
+- **Server-side TTS:** declined; retain browser speech synthesis to avoid sending chat text to a third party.
+- **External monitoring:** defer Sentry/hosted telemetry; start with redacted local logs and health endpoints.
+
 ---
 
 ## PHASE 4 — Large test data (dev/staging only)
 
-- [ ] **4.1 Seed script skeleton**
+- [~] **4.1 Seed script skeleton**
   - Files: `scripts/seed.ts`, `package.json` script `seed`.
   - Do: use `@faker-js/faker` (Arabic locale where possible) with a fixed seed so runs are reproducible. Script **refuses to run** when `NODE_ENV=production`. Idempotent (`--reset` flag drops seed data only, identified by an `isSeed` flag/email domain `@seed.test`).
   - Done when: running twice produces the same dataset, and production run exits with an error.
 
-- [ ] **4.2 Doctors**
+- [~] **4.2 Doctors**
   - Do: 150–300 doctors spread evenly across **every** key in `src/shared/specialties.ts`, Egyptian-style names, varied `verificationStatus` (approved ~70%, pending ~15%, rejected ~10%, suspended ~5%), years of experience, placeholder avatars.
   - Done when: each specialty has at least 5 approved doctors.
 
-- [ ] **4.3 Patients and assignments**
+- [~] **4.3 Patients and assignments**
   - Do: 2,000–5,000 patients, ages/genders varied, each assigned to 1–3 doctors via `assignedDoctorIds`.
   - Done when: `canAccessPatient` tests pass on seeded data.
 
-- [ ] **4.4 Scans and reviews**
+- [~] **4.4 Scans and reviews**
   - Do: 10,000+ scans of types X-Ray / CT / MRI / lab, all severities, using a **small pool** of generic placeholder images reused via storage keys (do not duplicate bytes). Generate AI results shaped like `DiagnosticResult`. Create reviews with all three statuses and some scans with multiple reviews.
   - Done when: dashboard stats (`/api/dashboard/stats`) show realistic distributions.
 
-- [ ] **4.5 Conversations and notifications**
+- [~] **4.5 Conversations and notifications**
   - Do: conversations with 5–50 messages each across several months, matching notifications (read/unread mix) including the new types from 3B.2.
   - Done when: notification bell and chat lists load with pagination quickly.
 
-- [ ] **4.6 Test accounts**
+- [~] **4.6 Test accounts**
   - Do: print a table at the end of seeding with one login per role (admin, doctor per specialty sample, patient) and a shared dev-only password. Never reused in production.
   - Done when: logging in with each works in dev.
 
-- [ ] **4.7 Load test**
+- [~] **4.7 Load test**
   - Do: add k6 (or Artillery) scripts for login, list scans (paginated), send message, doctor edit diagnosis. Record p95 latency in `docs/OPERATIONS.md`.
   - Done when: p95 under 500ms for list endpoints on the seeded DB (adjust target with owner if hardware is limited).
 
@@ -253,48 +261,54 @@
 
 ## PHASE 5 — Quality and performance
 
-- [ ] **5.1 Data fetching layer**
+- [x] **5.1 Data fetching layer**
   - Do: adopt `@tanstack/react-query` for lists and mutations; remove manual `useEffect` fetch + `setInterval` patterns step by step (dashboard, scans, notifications, admin).
   - Done when: no hand-written polling remains except the chat fallback.
+  - Status: implemented — added the workspace `QueryClientProvider`; migrated doctor dashboard, patient scans, notification loading, and admin users/verifications/doctors/audit lists. Manual filter delays and dashboard fetch effects were removed.
 
-- [ ] **5.2 Split large components**
+- [x] **5.2 Split large components**
   - Do: split `DoctorDashboard.tsx` and `PatientView.tsx` into focused components (scan list, scan details, edit modal, chat panel, stats). Behavior unchanged.
   - Done when: each file under ~400 lines; all tests still pass.
+  - Status: complete — `DoctorDashboard.tsx` is 259 lines and `PatientView.tsx` is 389 lines. Dashboard data/state moved to `useDoctorDashboardController`; doctor stats, scans, verification, and diagnosis editing plus patient scan, chat, notification, sidebar, and section UI are separate modules. Verified TypeScript, production build, 47/47 Node tests, and 4/4 Playwright/Axe tests.
 
-- [ ] **5.3 Performance**
+- [x] **5.3 Performance**
   - Do: reduce heavy blur/animation on mobile (`prefers-reduced-motion`), lazy-load charts and modals, virtualize long lists, set image `loading="lazy"`.
   - Done when: Lighthouse performance on mobile is at least 80 for the main screens.
+  - Status: complete — authenticated production Lighthouse reports are generated per role. Latest mobile scores: doctor 96 and patient 83. Patient chat and chatbot are lazy-loaded, and expensive patient-view effects are disabled on mobile.
 
 - [ ] **5.4 Tests**
   - Do: Vitest unit tests (hooks, parsers, access control); Playwright E2E for the full flow: register → upload scan → AI result → doctor edits → patient gets notification → patient listens to doctor chat message.
   - Done when: CI runs both and passes.
+  - Status: Playwright + axe are configured and 4/4 demo/auth/accessibility tests pass, including a patient dashboard scan with no critical/serious violations. Node test suite is 47/47. Full browser medical-flow E2E remains.
 
 - [ ] **5.5 Accessibility and RTL**
   - Do: check contrast, keyboard navigation, focus states in modals, `aria-label`s on icon buttons, correct `dir`/`lang`.
   - Done when: axe scan shows no critical issues on main screens.
+  - Status: page `lang="ar"` and `dir="rtl"` are set; login and patient Axe scans have no critical/serious violations, and authenticated Lighthouse accessibility scores are 100 for doctor and patient. Patient report headings, select labeling, and contrast were improved; keyboard and focus checks remain.
 
-- [ ] **5.6 Error handling**
+- [x] **5.6 Error handling**
   - Do: a React error boundary, consistent Arabic error messages, central handling for 401/403/429 in `apiClient` (no silent failures).
   - Done when: simulated server errors show friendly messages.
+  - Status: implemented — added a React [ErrorBoundary](src/components/ErrorBoundary.tsx), a global Arabic API error banner in `App.tsx`, and centralized dispatch of friendly 401/403/429 messages from `src/lib/api.ts`.
 
 ---
 
 ## PHASE 6 — Deployment
 
-- [ ] **6.1 Containers and env**
-  - Do: Dockerfile (multi-stage), `docker-compose` for local (app + Postgres + MinIO + coturn), env validation at startup with zod.
+- [~] **6.1 Containers and env**
+  - Do: Dockerfile (multi-stage), `docker-compose` for local (app + MongoDB + MinIO), env validation at startup with zod. The production database remains MongoDB per owner decision; TURN may be provided by a managed service.
   - Done when: `docker compose up` runs the whole system from a clean checkout.
 
-- [ ] **6.2 CI/CD**
+- [~] **6.2 CI/CD**
   - Do: pipeline with install → typecheck → lint → unit → E2E → audit → build → deploy to staging.
   - Done when: a PR runs all checks automatically.
 
-- [ ] **6.3 Observability**
+- [~] **6.3 Observability**
   - Do: structured logging (pino) with PII redaction, Sentry for frontend and backend, `/healthz` and `/readyz`, basic metrics.
   - Done when: a forced error appears in Sentry and logs contain no tokens or patient text.
 
-- [ ] **6.4 HTTPS and proxy**
-  - Do: Nginx or Caddy with HTTPS, HSTS, WebSocket upgrade for Socket.IO, gzip/brotli.
+- [~] **6.4 HTTPS and proxy**
+  - Do: use the frontend/API hosting providers' HTTPS termination, HSTS, WebSocket support, and compression; verify the deployed domains.
   - Done when: SSL Labs-style check is clean on staging.
 
 - [ ] **6.5 Pre-launch checklist**
@@ -304,6 +318,12 @@
 ---
 
 ## Progress log
+
+### step 5.1 — 2026-12-16 — Data fetching migration started
+
+- Added `@tanstack/react-query` and a workspace-wide `QueryClientProvider`.
+- Migrated `DoctorDashboard` stats, scan, and patient loading to cached queries with filter keys and invalidation.
+- The remaining 5.1 work is to migrate admin, patient, and notification list fetching and remove their manual reload effects.
 
 ### step 0.1 — 2026-12-05 — Backend architecture documented
 
@@ -844,9 +864,52 @@ The application is now production-ready from a security perspective! ??
   • 3B.6: Optimistic concurrency via `version` field (type + schema + server 409 + frontend send/handle). Diff panel in edit modal. "تم إشعار المريض بالتعديل." toast on save.
   • 3B.7: Real-time chat via Socket.IO `message:new` with 60s fallback-only-when-disconnected; no 10s polling interval remains.
 
+### Production-plan execution — 2026-12-13
+
+- Recorded the owner's launch, hosting, database/storage, TTS, and monitoring decisions in `docs/DECISIONS.md`; the scope is demo/staging only.
+- Added fixed-seed synthetic MongoDB fixtures for 300 doctors, 2,000 patients, 10,000 scans, reviews, conversations, and notifications. The seed command blocks production and requires explicit permission for remote databases. Added a k6 flow and staging instructions; the actual database seed and load thresholds remain unverified because MongoDB staging/k6 are unavailable here.
+- Implemented the S3-compatible adapter and production storage startup guard, production health/readiness endpoints, cross-origin API and Socket.IO URL support, production-origin checks, and static-only Vercel configuration for the selected split-host layout.
+- Added a MongoDB/MinIO local Compose stack, fail-fast CI checks, and updated API authorization tests to use httpOnly cookies and explicit consent. `npm run lint`, `npm run build`, targeted storage/seed tests, API authorization test, and `npm audit` passed. Docker Compose validation and the complete test run are still pending in this environment.
+
 ### Remaining items
 
-- **3A.4 (Optional)**: Server-side TTS — pending owner decision (cloud TTS provider?).
-- **Phase 4**: Seed script (4.1–4.7).
-- **Phase 5**: Quality and performance (5.1–5.6).
-- **Phase 6**: Deployment (6.1–6.5).
+- **Phase 4**: 4.1–4.6 implemented but awaiting verification against isolated MongoDB; 4.7 awaits k6 on staging.
+- **Phase 5**: 5.1, 5.2, 5.3, and 5.6 completed. 5.4 full medical-flow E2E and 5.5 keyboard/focus checks remain.
+- **Phase 6**: Compose syntax is validated, but Docker Engine cannot start because WSL reports virtualization is disabled. CI is configured for E2E; staging deployment and production sign-off remain.
+
+### step 5.1 — 2026-12-16 — Data fetching migration
+
+- Added `@tanstack/react-query`, a workspace `QueryClientProvider`, and migration of doctor dashboard, patient scans, notifications, and admin list queries.
+- Replaced manual initial-fetch effects and filter delays with query keys and invalidation.
+- Verified `npx tsc --noEmit` and `npm run build:client`; the chat UI assertion passes alone, though the Node process retained an open handle and was stopped.
+
+### Project audit — 2026-12-16 — Fixed test runner and error handling
+
+- Replaced the Vitest-only security-header test with a Node test that starts an isolated server and verifies Helmet/CORS/rate-limit behavior.
+- Added `--test-force-exit` to the test script to prevent inherited open handles from blocking CI completion.
+- Added an application React error boundary and centralized Arabic handling for 401/403/429 API responses.
+- Verified all 47 Node tests, `npx tsc --noEmit`, the full client/server build, and `npm audit --omit=dev` (0 vulnerabilities).
+- Docker validation could not run because Docker is not installed in this Windows environment.
+
+### Setup completion — 2026-12-16
+
+- Docker Desktop and k6 were installed. Docker Compose configuration validates with temporary local MinIO and JWT variables.
+- Docker Engine requires WSL/Docker Desktop completion and a Windows restart if prompted.
+- Playwright Chromium, `@playwright/test`, and `@axe-core/playwright` are installed; the browser suite now passes 4/4.
+- k6 is installed in the Windows user-local tools directory; `scripts/load-test.js` runs against demo accounts and reports p95 under 500ms.
+- Charts were extracted to a lazy `DoctorDashboardCharts` module and Vite separates chart/vendor chunks.
+- Added HTML description, `lang="ar"`, `dir="rtl"`, robots.txt, and removed the external Google Fonts CSS dependency.
+
+### Lighthouse and session restoration — 2026-12-16
+
+- The Lighthouse runner now builds production assets, starts an isolated local demo API, authenticates as a selected demo role, and audits the real production preview. Latest mobile scores: doctor 96/100/100/100 and patient 83/100/100/100 (performance/accessibility/best-practices/SEO).
+- Fixed an unauthenticated boot loop: an expected 401 from session restoration no longer triggers a logout request, and explicit logout requests no longer dispatch another auth error. Added an E2E regression test.
+- Added a session-restoration loading state to prevent flashing the login page for authenticated users; patient chat and chatbot modules now load on demand.
+- Fixed the patient scan specialty label, report heading hierarchy, and Lighthouse-detected contrast issues; reduced animated blur effects on narrow screens. Patient and login Axe scans report no critical or serious violations.
+- Added a local SVG favicon. `npm test` passes 47/47; Playwright passes 4/4; TypeScript and Compose configuration checks pass. Docker containers remain unverified because WSL virtualization is disabled.
+
+### Step 5.2 — 2026-12-16 — Component splitting
+
+- Split patient and doctor dashboard UI into focused components and moved doctor dashboard data/state management into `useDoctorDashboardController`. Both target dashboard files are now under 400 lines.
+- Corrected low-contrast patient scan controls and metadata labels detected by Axe.
+- Verified `npm run lint`, `npm run build`, `npm test` (47/47), and `PLAYWRIGHT_PORT=3001 npm run test:e2e -- --workers=1` (4/4).
