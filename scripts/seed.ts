@@ -206,6 +206,7 @@ async function seedData(password: string): Promise<void> {
 
     scans.push({
       id: scanId,
+      isDemoResult: true,
       patientId,
       patientName: patient.name,
       patientAge: patient.age,

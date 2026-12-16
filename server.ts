@@ -35,6 +35,10 @@ import {
 } from "./src/security/auth-config";
 import { createRefreshTokenStore } from "./src/lib/refresh-token-store";
 import { parseGeminiAnalysis } from "./src/security/gemini-analysis";
+import {
+  getGeminiFailureDetails,
+  resolveGeminiModel,
+} from "./src/security/gemini-errors";
 import { registerPatientRecordRoutes } from "./routes/patientRecords";
 import { matchesSpecialty, SPECIALTY_KEYS } from "./src/shared/specialties";
 import {
@@ -73,6 +77,7 @@ dotenv.config({ quiet: true, override: false });
 const NODE_ENV = process.env.NODE_ENV || "development";
 const IS_PRODUCTION = NODE_ENV === "production";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
+const GEMINI_MODEL = resolveGeminiModel(process.env.GEMINI_MODEL);
 const MONGODB_URI = process.env.MONGODB_URI || "";
 const JWT_SECRET = resolveJwtSecret(process.env.JWT_SECRET, IS_PRODUCTION);
 const configuredSameSite = (process.env.COOKIE_SAME_SITE || "lax").toLowerCase();
@@ -366,6 +371,7 @@ app.use(
 // Initialize Gemini Client
 const apiKey = process.env.GEMINI_API_KEY;
 let ai: GoogleGenAI | null = null;
+console.log(`Gemini model configured: ${GEMINI_MODEL}`);
 if (apiKey && apiKey !== "MY_GEMINI_API_KEY") {
   ai = new GoogleGenAI({
     apiKey: apiKey,
@@ -571,6 +577,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
   : [
       {
         id: "scan-101",
+        isDemoResult: true,
         patientId: "pat-3",
         patientName: "علي رضا",
         patientAge: 62,
@@ -602,6 +609,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
       },
       {
         id: "scan-102",
+        isDemoResult: true,
         patientId: "pat-1",
         patientName: "محمود شاهين",
         patientAge: 24,
@@ -633,6 +641,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
       },
       {
         id: "scan-103",
+        isDemoResult: true,
         patientId: "pat-2",
         patientName: "سارة أحمد",
         patientAge: 35,
@@ -664,6 +673,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
       },
       {
         id: "scan-104",
+        isDemoResult: true,
         patientId: "pat-1",
         patientName: "محمود شاهين",
         patientAge: 24,
@@ -3510,7 +3520,7 @@ app.post(
 النوع المُرسل من الواجهة: ${declaredTypeKey || "غير محدد"}`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: GEMINI_MODEL,
         contents: [
           {
             role: "user",
@@ -3598,6 +3608,7 @@ app.post(
 
       const newScan: MedicalScan = {
         id: scanId,
+        isDemoResult: false,
         patientId: patient.id,
         patientName: patient.name,
         patientAge: patient.age,
@@ -3669,22 +3680,19 @@ app.post(
         ...newScan,
         imageUrl: signedUrl, // Frontend expects imageUrl field
       });
-    } catch (err: any) {
-      console.error(
-        "Gemini analysis request failed:",
-        err?.status || err?.statusCode || "",
-        err?.message || err,
-      );
+    } catch (err: unknown) {
       if (analysisGenerated) {
+        console.error(
+          "Gemini analysis completed, but a later save or notification step failed.",
+        );
         return res.status(500).json({
           error:
             "أنتج Gemini تقييماً أولياً لكن تعذر إكمال حفظه أو تسجيل تدقيقه أو إشعاراته. تحقق من سجل الفحوص قبل إعادة المحاولة.",
         });
       }
-      return res.status(503).json({
-        error:
-          "تعذر الوصول إلى خدمة Gemini. لم يتم حفظ نتيجة تشخيص؛ حاول لاحقاً.",
-      });
+      const failure = getGeminiFailureDetails(err);
+      console.error("Gemini analysis request failed:", failure.category);
+      return res.status(failure.httpStatus).json({ error: failure.message });
     }
   },
 );
@@ -3765,7 +3773,7 @@ app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
     }));
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: GEMINI_MODEL,
       contents: contentsPayload,
       config: { systemInstruction: contextInstruction },
     });
@@ -3774,15 +3782,10 @@ app.post("/api/chat", requireAuth as any, chatLimiter, async (req, res) => {
     if (!botReply)
       return res.status(502).json({ error: "لم يُرجع Gemini إجابة صالحة." });
     res.json({ text: botReply });
-  } catch (chatErr: any) {
-    console.error(
-      "Gemini chat request failed:",
-      chatErr?.status || chatErr?.statusCode || "",
-      chatErr?.message || chatErr,
-    );
-    res
-      .status(503)
-      .json({ error: "تعذر الوصول إلى Gemini حالياً. حاول مرة أخرى لاحقاً." });
+  } catch (chatErr: unknown) {
+    const failure = getGeminiFailureDetails(chatErr);
+    console.error("Gemini chat request failed:", failure.category);
+    res.status(failure.httpStatus).json({ error: failure.message });
   }
 });
 
@@ -3890,7 +3893,7 @@ app.post("/api/calls", requireAuth as any, async (req, res) => {
 }`;
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: GEMINI_MODEL,
       contents: {
         parts: [
           { inlineData: { mimeType, data: base64Data } },

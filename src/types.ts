@@ -74,6 +74,7 @@ export interface DiagnosisReview {
 
 export interface MedicalScan {
   id: string;
+  isDemoResult?: boolean;
   patientId: string;
   patientName: string;
   patientAge?: number;

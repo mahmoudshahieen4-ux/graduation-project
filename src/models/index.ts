@@ -119,6 +119,7 @@ export const UserModel = mongoose.models.User || mongoose.model<IUser>("User", u
 
 export interface IMedicalScan extends Document {
   id: string;
+  isDemoResult?: boolean;
   patientId: string;
   patientName: string;
   patientAge?: number;
@@ -163,6 +164,7 @@ export interface IMedicalScan extends Document {
 const scanSchema = new Schema<IMedicalScan>(
   {
     id: { type: String, required: true, unique: true },
+    isDemoResult: { type: Boolean, default: false },
     patientId: { type: String, required: true, index: true },
     patientName: { type: String, required: true },
     patientAge: { type: Number, min: 0, max: 150 },

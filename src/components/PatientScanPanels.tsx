@@ -82,12 +82,11 @@ export function ReportPanel({ scan, onPrint, onAskDoctor }: ReportPanelProps) {
         </div>
       </div>
 
-      {(scan as any).diagnosisSource === "mock" ? (
+      {scan.isDemoResult || (scan as any).diagnosisSource === "mock" ? (
         <div className="mb-4 flex items-start gap-2 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2.5 rounded-xl">
           <span>⚠️</span>
           <span>
-            هذا تشخيص <b>تجريبي (Demo)</b> غير حقيقي — لم يتصل النظام بـ Gemini فعلياً (تحقق من
-            GEMINI_API_KEY في ملف .env وأعد تشغيل السيرفر).
+            <b>بيانات توضيحية:</b> هذه نتيجة تجريبية غير حقيقية، وليست تحليلاً طبياً فعلياً.
           </span>
         </div>
       ) : (scan as any).diagnosisSource === "gemini" ? (

@@ -8,6 +8,7 @@
     "demo": "node scripts/run-graduation-demo.mjs",
     "seed": "tsx scripts/seed.ts",
     "create-admin": "tsx scripts/create-admin.ts",
+    "check:gemini": "tsx scripts/check-gemini.ts",
     "loadtest": "k6 run scripts/load-test.js",
     "test:e2e": "playwright test",
     "test:a11y": "playwright test tests/e2e/accessibility.spec.ts",

@@ -112,7 +112,10 @@ Configure these values in the Render service's environment settings:
 | `S3_BUCKET_NAME`, `S3_REGION`, `S3_ENDPOINT` | Render service | Private R2 bucket and its S3 endpoint |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Render service | R2 credentials limited to the staging bucket |
 | `GEMINI_API_KEY` | Render service | Optional for demo; required only to exercise live AI analysis |
+| `GEMINI_MODEL` | Render service | Optional; defaults to `gemini-2.5-flash` and configures diagnosis, chat, and audio processing |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Render service | Configure a TURN service for reliable calls across networks |
+
+To verify Gemini credentials and model availability from a trusted local environment, load `GEMINI_API_KEY` into the environment and run `npm run check:gemini`. The command sends a tiny text prompt, prints only a success/failure category and model name, and never prints the API key or raw provider error.
 
 `render.yaml` defines a single service with `VITE_API_BASE` unset and `ALLOWED_ORIGINS` marked `sync: false`; fill that value with the service's exact HTTPS URL after creation. Create a private R2 bucket and keep its credentials in Render's secret settings. In Atlas Network Access, add Render's published outbound CIDR ranges for the service region and use a staging-scoped database user. Do not open access to `0.0.0.0/0`.
 

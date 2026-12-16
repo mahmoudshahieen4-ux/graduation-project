@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseGeminiAnalysis } from "../src/security/gemini-analysis.ts";
+import {
+  getGeminiFailureDetails,
+  resolveGeminiModel,
+} from "../src/security/gemini-errors.ts";
+import { MedicalScanModel } from "../src/models/index.ts";
 
 const validPayload = {
   detectedType: "XRAY",
@@ -58,4 +63,33 @@ test("Gemini analysis parser accepts JSON code fences and surrounding text", () 
   const fenced = "```json\n" + JSON.stringify(validPayload) + "\n```";
   assert.equal(parseGeminiAnalysis(fenced).detectedType, "XRAY");
   assert.equal(parseGeminiAnalysis("Response:\n" + JSON.stringify(validPayload) + "\nDone").detectedType, "XRAY");
+});
+
+test("Gemini model configuration uses a trimmed value or the supported default", () => {
+  assert.equal(resolveGeminiModel(" gemini-custom "), "gemini-custom");
+  assert.equal(resolveGeminiModel("  "), "gemini-2.5-flash");
+});
+
+test("Gemini upstream failures map to safe Arabic messages and appropriate statuses", () => {
+  assert.deepEqual(getGeminiFailureDetails({ status: 404 }), {
+    category: "model_not_found",
+    httpStatus: 502,
+    message: "نموذج Gemini المحدد غير متاح. تحقق من GEMINI_MODEL.",
+  });
+  assert.equal(getGeminiFailureDetails({ status: 403 }).httpStatus, 503);
+  assert.equal(getGeminiFailureDetails({ status: 429 }).httpStatus, 429);
+  assert.equal(getGeminiFailureDetails(new Error("secret upstream message")).message.includes("secret"), false);
+});
+
+test("Mongo scan documents preserve the explicit demo-result marker", () => {
+  const scan = new MedicalScanModel({
+    id: "demo-scan",
+    patientId: "demo-patient",
+    patientName: "مريض تجريبي",
+    scanType: "XRAY",
+    uploadedAt: new Date().toISOString(),
+    status: "completed",
+    isDemoResult: true,
+  });
+  assert.equal(scan.isDemoResult, true);
 });
