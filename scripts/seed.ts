@@ -144,7 +144,7 @@ async function seedData(password: string): Promise<void> {
         certifications: ["شهادة تجريبية"],
         yearsOfExperience: 1 + ((doctorIndex * 7) % 35),
         licenseNumber: `SEED-LICENSE-${String(doctorIndex).padStart(4, "0")}`,
-        avatarUrl: "",
+        avatarUrl: "/default-avatar.svg",
       };
       doctors.push(doctor);
       specialtyDoctors.push(doctor);

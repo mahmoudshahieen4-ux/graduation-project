@@ -219,7 +219,7 @@
 ### Owner decisions — 2026-12-13
 
 - **Launch scope:** demo and isolated staging only; do not use real patient data or present the AI output as a final diagnosis.
-- **Hosting:** static frontend on Vercel, with the API on a persistent Node.js host that supports Socket.IO/WebSockets. The API provider, domains, and credentials remain owner setup tasks.
+- **Hosting:** a single Render web service serves the frontend and API for staging. The previous Vercel/API split is optional and not recommended because browsers may block or restrict cross-site authentication cookies; see `docs/DECISIONS.md`.
 - **Data stack:** retain MongoDB/Mongoose; use MinIO locally and an S3-compatible private bucket in production. Do not migrate to PostgreSQL.
 - **Server-side TTS:** declined; retain browser speech synthesis to avoid sending chat text to a third party.
 - **External monitoring:** defer Sentry/hosted telemetry; start with redacted local logs and health endpoints.
@@ -875,7 +875,7 @@ The application is now production-ready from a security perspective! ??
 
 - **Phase 4**: 4.1–4.6 implemented but awaiting verification against isolated MongoDB; 4.7 awaits k6 on staging.
 - **Phase 5**: 5.1, 5.2, 5.3, and 5.6 completed. 5.4 full medical-flow E2E and 5.5 keyboard/focus checks remain.
-- **Phase 6**: Compose syntax is validated, but Docker Engine cannot start because WSL reports virtualization is disabled. CI is configured for E2E; staging deployment and production sign-off remain.
+- **Phase 6**: Render Free is selected for staging. Deployment remains blocked on creating the hosted service, allowing Render's outbound ranges in MongoDB Atlas, and configuring Atlas/R2 secrets and `ALLOWED_ORIGINS`. Docker CLI is unavailable in the current work environment, so Compose startup cannot be verified.
 
 ### step 5.1 — 2026-12-16 — Data fetching migration
 
@@ -913,3 +913,10 @@ The application is now production-ready from a security perspective! ??
 - Split patient and doctor dashboard UI into focused components and moved doctor dashboard data/state management into `useDoctorDashboardController`. Both target dashboard files are now under 400 lines.
 - Corrected low-contrast patient scan controls and metadata labels detected by Axe.
 - Verified `npm run lint`, `npm run build`, `npm test` (47/47), and `PLAYWRIGHT_PORT=3001 npm run test:e2e -- --workers=1` (4/4).
+
+### Production readiness check — 2026-12-16
+
+- Limited MongoDB server selection to 10 seconds and prevented development demo seeding queries from running after a failed connection. A local failure simulation confirmed the development server starts and responds using in-memory demo storage.
+- Vercel builds now require an HTTPS API origin; a Vercel-style production build passed with a test origin, and an invalid localhost origin was rejected.
+- The configured Atlas cluster remains unreachable from this environment. Render is selected but has not been deployed; database, `ALLOWED_ORIGINS`, cookie, and S3 settings must be configured in the Render service before staging can be verified.
+- Verified TypeScript, all 47 Node tests, the production build, and all 4 Playwright/Axe tests.

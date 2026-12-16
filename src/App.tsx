@@ -227,7 +227,7 @@ export default function App() {
             <div className="flex items-center gap-2.5 glass px-4 py-2.5 rounded-2xl card-shadow-md hover:card-shadow-lg transition-all group cursor-pointer">
               <div className="relative">
                 <img
-                  src={user.avatarUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=60&auto=format&fit=crop"}
+                  src={user.avatarUrl || "/default-avatar.svg"}
                   className="w-9 h-9 rounded-full object-cover shrink-0 border-2 border-blue-100 shadow-md group-hover:border-blue-300 transition-colors"
                   alt={user.name}
                 />

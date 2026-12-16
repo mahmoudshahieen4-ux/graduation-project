@@ -91,19 +91,21 @@ docker run -p 5000:5000 --env-file .env.production medical-diagnosis-app
 
 ### Deployment Platforms
 
-#### Option A: Monolithic (Render, Railway, Fly.io)
-- Deploy single app with client + server
+#### Recommended: Single Render service
+- Deploy the client and Express API in one service so requests, cookies, and Socket.IO use the same origin
 - WebSocket support required
-- Set environment variables
+- Leave `VITE_API_BASE` unset and set `ALLOWED_ORIGINS` to the Render service URL
+- Set `COOKIE_SAME_SITE=lax`
 - Configure health checks
 
-#### Option B: Split (Vercel + Render)
+#### Optional, not recommended: Split (Vercel + Render)
 - **Client:** Vercel (static)
   - Set `VITE_API_BASE` to API URL
   - Configure rewrites for SPA routing
 - **Server:** Render/Railway (Node.js)
   - Set `ALLOWED_ORIGINS` to include Vercel domain
   - WebSocket support required
+- Separate sites make authentication cookies cross-site; Safari may block them and Firefox may restrict them.
 
 ---
 

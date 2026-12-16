@@ -260,6 +260,36 @@ const CLI_PORT =
   CLI_PORT_INDEX !== -1 ? Number(process.argv[CLI_PORT_INDEX + 1]) : undefined;
 const PORT = ENV_PORT || CLI_PORT || 3000;
 
+function getStorageCspOrigins(): string[] {
+  const endpoint = process.env.S3_ENDPOINT?.trim();
+  if (endpoint) {
+    try {
+      return [new URL(endpoint).origin];
+    } catch {
+      throw new Error("S3_ENDPOINT must be an absolute URL.");
+    }
+  }
+
+  const bucket = process.env.S3_BUCKET_NAME?.trim();
+  if (!bucket) return [];
+  const region = process.env.S3_REGION?.trim() ||
+    process.env.AWS_REGION?.trim() ||
+    "us-east-1";
+  return [`https://${bucket}.s3.${region}.amazonaws.com`];
+}
+
+function getWebSocketCspOrigins(): string[] {
+  return ALLOWED_ORIGINS.map((origin) => {
+    const url = new URL(origin);
+    if (url.protocol === "https:") return `wss://${url.host}`;
+    if (url.protocol === "http:") return `ws://${url.host}`;
+    throw new Error("ALLOWED_ORIGINS entries must use HTTP or HTTPS.");
+  });
+}
+
+const storageCspOrigins = getStorageCspOrigins();
+const webSocketCspOrigins = getWebSocketCspOrigins();
+
 // T3.2: Security headers with helmet
 // Step 1.5: Security headers with strict CSP
 app.use(
@@ -269,11 +299,11 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"], // Tailwind requires inline styles
-        imgSrc: ["'self'", "data:", "blob:", "https://images.unsplash.com"],
-        connectSrc: ["'self'"], // API calls only to same origin
+        imgSrc: ["'self'", "data:", "blob:", ...storageCspOrigins],
+        connectSrc: ["'self'", ...webSocketCspOrigins],
         fontSrc: ["'self'", "data:"],
         objectSrc: ["'none'"],
-        mediaSrc: ["'self'", "blob:"], // For audio/video playback
+        mediaSrc: ["'self'", "blob:", ...storageCspOrigins],
         frameSrc: ["'none'"], // No iframes
         baseUri: ["'self'"],
         formAction: ["'self'"],
@@ -477,7 +507,7 @@ const demoDoctors = demoDoctorProfiles.map((doctor, index) => ({
   phone: `010${String(10000000 + index).slice(-8)}`,
   qualifications: "دكتوراه في التخصص الطبي",
   certifications: ["شهادة تخصص مهني", "عضوية نقابة الأطباء"],
-  avatarUrl: `https://i.pravatar.cc/120?img=${(index % 70) + 1}`,
+  avatarUrl: "/default-avatar.svg",
 }));
 
 const users: User[] = IS_PRODUCTION
@@ -488,8 +518,7 @@ const users: User[] = IS_PRODUCTION
         email: "doctor@medical.ai",
         name: "د. أحمد إبراهيم",
         role: UserRole.DOCTOR,
-        avatarUrl:
-          "https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=120&auto=format&fit=crop",
+        avatarUrl: "/default-avatar.svg",
         specialty: "أخصائي أمراض الصدر والرئة",
         verificationStatus: "pending",
         phone: "01002345678",
@@ -500,8 +529,7 @@ const users: User[] = IS_PRODUCTION
         email: "patient@medical.ai",
         name: "محمود شاهين",
         role: UserRole.PATIENT,
-        avatarUrl:
-          "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=120&auto=format&fit=crop",
+        avatarUrl: "/default-avatar.svg",
         age: 24,
         gender: "ذكر",
         phone: "01223456789",
@@ -512,8 +540,7 @@ const users: User[] = IS_PRODUCTION
         email: "sarah@medical.ai",
         name: "سارة أحمد",
         role: UserRole.PATIENT,
-        avatarUrl:
-          "https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=120&auto=format&fit=crop",
+        avatarUrl: "/default-avatar.svg",
         age: 35,
         gender: "أنثى",
         phone: "01119876543",
@@ -524,8 +551,7 @@ const users: User[] = IS_PRODUCTION
         email: "ali@medical.ai",
         name: "علي رضا",
         role: UserRole.PATIENT,
-        avatarUrl:
-          "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=120&auto=format&fit=crop",
+        avatarUrl: "/default-avatar.svg",
         age: 62,
         gender: "ذكر",
         phone: "01554321098",
@@ -536,8 +562,7 @@ const users: User[] = IS_PRODUCTION
         email: "admin@medical.ai",
         name: "م. كريم مصطفى",
         role: UserRole.ADMIN,
-        avatarUrl:
-          "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?q=80&w=120&auto=format&fit=crop",
+        avatarUrl: "/default-avatar.svg",
       },
     ];
 
@@ -554,8 +579,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
         scanType: ScanType.XRAY,
         uploadedAt: new Date(Date.now() - 3600000 * 48).toISOString(),
         status: ScanStatus.COMPLETED,
-        imageUrl:
-          "https://images.unsplash.com/photo-1559757175-5700dde675bc?q=80&w=300&auto=format&fit=crop",
+        imageUrl: "/demo-scan.svg",
         result: {
           diagnosis: "التهاب رئوي حاد (Pneumonia)",
           confidence: 97,
@@ -586,8 +610,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
         scanType: ScanType.MRI,
         uploadedAt: new Date(Date.now() - 3600000 * 24).toISOString(),
         status: ScanStatus.COMPLETED,
-        imageUrl:
-          "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?q=80&w=300&auto=format&fit=crop",
+        imageUrl: "/demo-scan.svg",
         result: {
           diagnosis: "ورم حميد طفيف في الفص الصدغي الأيسر (Mild Meningioma)",
           confidence: 89,
@@ -618,8 +641,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
         scanType: ScanType.CT,
         uploadedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
         status: ScanStatus.COMPLETED,
-        imageUrl:
-          "https://images.unsplash.com/photo-1559757117-5740d121b8c2?q=80&w=300&auto=format&fit=crop",
+        imageUrl: "/demo-scan.svg",
         result: {
           diagnosis: "التهاب حاد في الجيوب الأنفية (Acute Sinusitis)",
           confidence: 94,
@@ -650,8 +672,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
         scanType: ScanType.XRAY,
         uploadedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
         status: ScanStatus.COMPLETED,
-        imageUrl:
-          "https://images.unsplash.com/photo-1559757175-5700dde675bc?q=80&w=300&auto=format&fit=crop",
+        imageUrl: "/demo-scan.svg",
         result: {
           diagnosis: "رئتان سليمتان تماماً",
           confidence: 98,
@@ -1783,10 +1804,7 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
       email: email.toLowerCase(),
       name,
       role: role as UserRole,
-      avatarUrl:
-        gender === "أنثى"
-          ? "https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=120&auto=format&fit=crop"
-          : "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=120&auto=format&fit=crop",
+      avatarUrl: "/default-avatar.svg",
       age: age ? Number(age) : undefined,
       gender,
       phone,

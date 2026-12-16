@@ -38,7 +38,13 @@ test("HTTP security headers and rate limiting", async (t) => {
       ENABLE_DEMO: "true",
       GEMINI_API_KEY: "",
       JWT_SECRET: "test-only-secret-with-at-least-32-characters",
-      ALLOWED_ORIGINS: "http://localhost:5173",
+      ALLOWED_ORIGINS: "http://localhost:5173,https://demo.example.test",
+      STORAGE_DRIVER: "s3",
+      S3_BUCKET_NAME: "security-test-bucket",
+      S3_REGION: "auto",
+      S3_ENDPOINT: "https://objects.example.test:9443",
+      S3_ACCESS_KEY_ID: "test-access-key",
+      S3_SECRET_ACCESS_KEY: "test-secret-key",
     },
     stdio: "ignore",
   });
@@ -68,6 +74,10 @@ test("HTTP security headers and rate limiting", async (t) => {
   assert.match(csp, /default-src 'self'/);
   assert.match(csp, /object-src 'none'/);
   assert.match(csp, /frame-src 'none'/);
+  assert.match(csp, /img-src[^;]*https:\/\/objects\.example\.test:9443/);
+  assert.match(csp, /media-src[^;]*https:\/\/objects\.example\.test:9443/);
+  assert.match(csp, /connect-src 'self' ws:\/\/localhost:5173 wss:\/\/demo\.example\.test/);
+  assert.doesNotMatch(csp, /unsplash/);
 
   const corsResponse = await fetch(`${baseUrl}/api/config`, {
     headers: { Origin: "http://localhost:5173" },

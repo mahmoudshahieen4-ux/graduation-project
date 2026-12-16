@@ -785,7 +785,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
                   {filteredUsers.map((u) => (
                     <tr key={u.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="p-3.5 font-extrabold text-slate-800 flex items-center gap-2">
-                        <img src={u.avatarUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=60"} className="w-6 h-6 rounded-full border border-slate-200" alt="" />
+                        <img src={u.avatarUrl || "/default-avatar.svg"} className="w-6 h-6 rounded-full border border-slate-200" alt="" />
                         <span>{u.name}</span>
                       </td>
                       <td className="p-3.5 text-slate-500 font-mono text-xs">{u.email}</td>

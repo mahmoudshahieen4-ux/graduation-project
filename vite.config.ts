@@ -1,9 +1,30 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build' && process.env.VERCEL) {
+    const apiBase = loadEnv(mode, process.cwd(), '').VITE_API_BASE?.trim();
+    let apiUrl: URL;
+    try {
+      apiUrl = new URL(apiBase || '');
+    } catch {
+      throw new Error('VITE_API_BASE must be set to the HTTPS origin of the production API on Vercel.');
+    }
+
+    if (
+      apiUrl.protocol !== 'https:' ||
+      apiUrl.hostname === 'localhost' ||
+      apiUrl.hostname === '127.0.0.1' ||
+      apiUrl.pathname !== '/' ||
+      apiUrl.search ||
+      apiUrl.hash
+    ) {
+      throw new Error('VITE_API_BASE must be an HTTPS API origin without a path, query, or fragment on Vercel.');
+    }
+  }
+
   return {
     plugins: [react(), tailwindcss()],
     resolve: {

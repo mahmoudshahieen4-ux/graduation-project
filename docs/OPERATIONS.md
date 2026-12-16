@@ -98,26 +98,29 @@ Load `SEED_PASSWORD` from the same secure environment used by the seed command. 
 
 ## Staging deployment layout
 
-The selected layout is a static Vercel frontend plus a separately hosted, long-running Node.js API. The API must support Socket.IO/WebSockets; do not deploy `server.ts` as a Vercel serverless function. Keep one API instance until refresh-token revocation and Socket.IO state use shared storage/adapter support.
+The recommended demo layout is one Render web service. Its build creates the Vite `dist/` assets, and the Express server serves those assets and the API from the same origin. Do not set `VITE_API_BASE`; the client uses relative URLs. Keep Socket.IO/WebSockets enabled.
 
-Configure these values in their respective provider secret/environment settings:
+Configure these values in the Render service's environment settings:
 
 | Variable | Where | Notes |
 | --- | --- | --- |
-| `VITE_API_BASE` | Vercel build environment | HTTPS origin of the persistent API, no trailing slash |
-| `ALLOWED_ORIGINS` | API | Exact HTTPS frontend origin(s), comma-separated |
-| `COOKIE_SAME_SITE` | API | Use `none` when the Vercel and API domains are cross-site; production cookies remain `Secure` and `HttpOnly` |
-| `JWT_SECRET` | API | Unique random secret of at least 32 bytes |
-| `MONGODB_URI` | API and staging seed job | Isolated staging MongoDB database; never use production URI for seed runs |
-| `STORAGE_DRIVER` | API | Set to `s3` |
-| `S3_BUCKET_NAME`, `S3_REGION` | API | Private bucket; set `S3_ENDPOINT` for R2/MinIO-compatible endpoints |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API, if needed | Prefer workload identity/role credentials when supported |
-| `GEMINI_API_KEY` | API | Optional for demo; required only to exercise live AI analysis |
-| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | API | Configure a TURN service for reliable calls across networks |
+| `ALLOWED_ORIGINS` | Render service | Exact HTTPS URL of the Render service; enter it after Render assigns the URL |
+| `COOKIE_SAME_SITE` | Render service | `lax`; cookies are same-origin, `Secure`, and `HttpOnly` in production |
+| `JWT_SECRET` | Render service | Unique random secret of at least 32 bytes; generate it in Render |
+| `MONGODB_URI` | Render service and local seed run | Isolated staging Atlas database; never seed a database containing real patient data |
+| `STORAGE_DRIVER` | Render service | Set to `s3` |
+| `S3_BUCKET_NAME`, `S3_REGION`, `S3_ENDPOINT` | Render service | Private R2 bucket and its S3 endpoint |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Render service | R2 credentials limited to the staging bucket |
+| `GEMINI_API_KEY` | Render service | Optional for demo; required only to exercise live AI analysis |
+| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Render service | Configure a TURN service for reliable calls across networks |
 
-Set the API provider's health check to `GET /readyz`; `GET /healthz` only indicates that the process is alive. Before connecting Vercel to the API, verify HTTPS, cookie issuance/refresh/logout, CORS from the exact frontend origin, Socket.IO reconnect, signed object URLs, and the staging load test. Use only synthetic fixtures until privacy, clinical-safety, and jurisdiction-specific legal review is complete.
+`render.yaml` defines a single service with `VITE_API_BASE` unset and `ALLOWED_ORIGINS` marked `sync: false`; fill that value with the service's exact HTTPS URL after creation. Create a private R2 bucket and keep its credentials in Render's secret settings. In Atlas Network Access, add Render's published outbound CIDR ranges for the service region and use a staging-scoped database user. Do not open access to `0.0.0.0/0`.
 
-This repository cannot create provider accounts, set deployment secrets, configure DNS, or certify legal/clinical compliance. Those remain owner actions; record the real staging URLs and successful checks here after deployment.
+The service health check is `GET /readyz`; `/healthz` only indicates that the process is alive. After deployment, verify `/readyz`, login and cookie refresh, signed object URLs, Socket.IO connection/recovery, and the staging smoke/load tests. Render Free services sleep after 15 minutes without inbound traffic and use an ephemeral filesystem, so this layout is for fake-data staging/demo only—not real patient data or continuous availability. Review [R2 pricing and free-tier limits](https://developers.cloudflare.com/r2/pricing/).
+
+The Vercel frontend plus a separate Render API remains optional but is not recommended: cross-site cookies may be blocked or restricted by browsers. If that split is intentionally used, `vercel.json` is retained for compatibility; Vite's HTTPS API-origin check runs only on Vercel builds. See [the hosting decision](DECISIONS.md).
+
+Creating provider accounts, entering secrets, adding Atlas network ranges, and verifying the real Render URL remain owner actions. This repository cannot perform or certify those external steps.
 
 ## Local container stack
 
@@ -132,3 +135,5 @@ The Compose stack starts the app, MongoDB, and MinIO; MinIO creates the private 
 ## Current environment status
 
 The repository environment used for the 2026-12-09 pagination benchmark has no local MongoDB service or MongoDB Database Tools installed. The backup and scratch-restore workflow is documented but has not yet been exercised here; do not treat this as a verified production backup until a restore is completed on an isolated database.
+
+The current development environment has a MongoDB Atlas URI configured, but its connection attempt failed. The development server now falls back to in-memory demo storage and serves the UI; this does not provide persistence and must not be used as a production database. Configure the API host's Atlas network access and database user before deployment. Docker CLI is unavailable in this environment, so Compose startup remains unverified.
