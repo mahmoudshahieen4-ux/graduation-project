@@ -119,6 +119,8 @@ To verify Gemini credentials and model availability from a trusted local environ
 
 `render.yaml` defines a single service with `VITE_API_BASE` unset and `ALLOWED_ORIGINS` marked `sync: false`; fill that value with the service's exact HTTPS URL after creation. Create a private R2 bucket and keep its credentials in Render's secret settings. In Atlas Network Access, add Render's published outbound CIDR ranges for the service region and use a staging-scoped database user. Do not open access to `0.0.0.0/0`.
 
+The GitHub Actions workflow runs lint, Node and browser tests, dependency audit, and the production build on pushes and pull requests. After those checks pass on `main`, it triggers a Render deployment when the `RENDER_DEPLOY_HOOK_URL` secret is configured in the GitHub `staging` environment. The workflow never prints the hook URL; if it is absent, the deployment is explicitly skipped with a warning. A successful trigger is not proof that the service is healthy—verify `/readyz` and run the staging smoke test separately.
+
 ### Production-path HTTP smoke test
 
 The smoke script creates a uniquely named synthetic patient and pending doctor, approves the doctor with the supplied admin account, records patient consent and doctor assignment, submits a generated sample PNG to the diagnosis endpoint, records a doctor review, verifies the patient's review notification and a two-way chat, then logs out each account. It prints only step names and HTTP status codes. The created fake accounts and records are intentionally left in the database; run it only against an isolated staging database.

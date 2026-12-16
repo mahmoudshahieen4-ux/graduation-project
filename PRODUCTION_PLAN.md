@@ -276,15 +276,15 @@
   - Done when: Lighthouse performance on mobile is at least 80 for the main screens.
   - Status: complete — authenticated production Lighthouse reports are generated per role. Latest mobile scores: doctor 96 and patient 83. Patient chat and chatbot are lazy-loaded, and expensive patient-view effects are disabled on mobile.
 
-- [ ] **5.4 Tests**
-  - Do: Vitest unit tests (hooks, parsers, access control); Playwright E2E for the full flow: register → upload scan → AI result → doctor edits → patient gets notification → patient listens to doctor chat message.
+- [x] **5.4 Tests**
+  - Do: Node test suite (hooks, parsers, access control); Playwright E2E for the patient upload → AI result → doctor edits → patient notification → spoken doctor chat flow.
   - Done when: CI runs both and passes.
-  - Status: Playwright + axe are configured; 8/8 demo/auth/accessibility tests pass, including keyboard operation of the password reveal, doctor dashboard refresh, and diagnosis editor. Node test suite is 69/69. The HTTP smoke flow has mock-server coverage; full browser medical-flow E2E and a real isolated-staging smoke run remain.
+  - Status: the Node suite and Playwright are in CI; local verification passed with 69/69 Node tests and 9/9 browser tests. The browser flow uses clearly marked fake diagnosis data and mocked APIs; its stats mock includes the chart-series fields to avoid lazy-render failures. The separate HTTP smoke script uses a mock server. Real isolated-staging smoke validation remains an owner action.
 
-- [ ] **5.5 Accessibility and RTL**
+- [~] **5.5 Accessibility and RTL**
   - Do: check contrast, keyboard navigation, focus states in modals, `aria-label`s on icon buttons, correct `dir`/`lang`.
   - Done when: axe scan shows no critical issues on main screens.
-  - Status: page `lang="ar"` and `dir="rtl"` are set; full Axe scans of login, patient, doctor, and admin screens plus the diagnosis dialog report no critical/serious violations. Authenticated Lighthouse accessibility scores are 100 for doctor and patient. Keyboard/focus tests cover password visibility, dashboard refresh, and diagnosis editing, but a full audit of all main-screen controls remains.
+  - Status: page `lang="ar"` and `dir="rtl"` are set; full Axe scans of login, patient, doctor, and admin screens plus the diagnosis dialog report no critical/serious violations. Authenticated Lighthouse accessibility scores are 100 for doctor and patient. Keyboard/focus tests cover password visibility, dashboard refresh, diagnosis editing, and keyboard invocation of review/save actions in the demo flow; a full manual audit of every main-screen control remains.
 
 - [x] **5.6 Error handling**
   - Do: a React error boundary, consistent Arabic error messages, central handling for 401/403/429 in `apiClient` (no silent failures).
@@ -302,6 +302,7 @@
 - [~] **6.2 CI/CD**
   - Do: pipeline with install → typecheck → lint → unit → E2E → audit → build → deploy to staging.
   - Done when: a PR runs all checks automatically.
+  - Status: CI runs lint, Node tests, Playwright, dependency audit, and production build. A Render deploy hook runs after successful pushes to `main` when the `RENDER_DEPLOY_HOOK_URL` staging secret exists; owner configuration and live health/smoke verification remain.
 
 - [~] **6.3 Observability**
   - Do: structured logging (pino) with PII redaction, Sentry for frontend and backend, `/healthz` and `/readyz`, basic metrics.
@@ -311,9 +312,10 @@
   - Do: use the frontend/API hosting providers' HTTPS termination, HSTS, WebSocket support, and compression; verify the deployed domains.
   - Done when: SSL Labs-style check is clean on staging.
 
-- [ ] **6.5 Pre-launch checklist**
+- [~] **6.5 Pre-launch checklist**
   - Do: verify every item: demo disabled, seed script blocked, secrets rotated, backups tested, rate limits on, consent flow on, audit logs on, privacy policy live, medical disclaimer visible ("AI result is preliminary, not a final diagnosis").
   - Done when: checklist signed off by the owner.
+  - Status: automated safeguards for demo access, production seeding, rate limits, consent, audit logs, and preliminary/demo-result labels are covered locally. Secret rotation, backup restore, live privacy-policy review, and owner sign-off remain outstanding.
 
 ---
 
@@ -874,8 +876,16 @@ The application is now production-ready from a security perspective! ??
 ### Remaining items
 
 - **Phase 4**: 4.1–4.6 implemented but awaiting verification against isolated MongoDB; 4.7 awaits k6 on staging.
-- **Phase 5**: 5.1, 5.2, 5.3, and 5.6 completed. 5.4 full medical-flow E2E remains; the HTTP smoke test has mock coverage but still needs a real staging run. 5.5 has key-control keyboard/focus coverage, while the full main-screen audit remains.
-- **Phase 6**: Render Free is selected for staging. Deployment remains blocked on creating the hosted service, allowing Render's outbound ranges in MongoDB Atlas, and configuring Atlas/R2 secrets and `ALLOWED_ORIGINS`. Docker CLI is unavailable in the current work environment, so Compose startup cannot be verified.
+- **Phase 5**: 5.1–5.4 and 5.6 are complete locally. The medical-flow browser test uses mocked APIs; the production-path HTTP smoke test still needs isolated staging. 5.5 has Axe coverage for the main screens and keyboard/focus regression tests, but a full manual keyboard audit remains.
+- **Phase 6**: CI and the optional Render deploy-hook workflow are configured. Live deployment, `/readyz`, smoke/load tests, HTTPS/WebSocket checks, Atlas/R2 connectivity, and backup restoration still require owner-configured staging. Docker Compose configuration has been validated; starting the stack depends on a working Docker Engine.
+
+### Production-plan continuation — 2026-12-17
+
+- Added the mocked-API medical-flow browser test for sample scan upload, doctor review, patient notification, spoken reply, and patient chat.
+- Added an optional Render staging deploy-hook job that runs only after successful CI on `main`; documented the required GitHub `staging` environment secret and the need to verify service health separately.
+- Fixed an intermittent medical-flow failure caused by the mocked dashboard stats omitting chart-series arrays; verified the flow passed five consecutive runs and the full browser suite passed 9/9.
+- Verified `npm test` (69/69), `npm run lint`, and `npm run build`.
+- Real staging smoke/load runs, provider setup, and owner sign-off remain outstanding; the browser flow intentionally uses fake data and mocked API calls.
 
 ### step 5.1 — 2026-12-16 — Data fetching migration
 

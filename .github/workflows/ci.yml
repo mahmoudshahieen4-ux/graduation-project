@@ -53,3 +53,38 @@ jobs:
           name: build-artifacts
           path: dist/
           retention-days: 7
+
+  deploy-staging:
+    name: Deploy to Render staging
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+
+    steps:
+      - name: Trigger Render deployment
+        run: |
+          node --input-type=module <<'NODE'
+          const deployHook = process.env.RENDER_DEPLOY_HOOK_URL;
+          if (!deployHook) {
+            console.warn("::warning::Staging deployment skipped; configure RENDER_DEPLOY_HOOK_URL in the staging GitHub environment.");
+            process.exit(0);
+          }
+
+          let response;
+          try {
+            response = await fetch(deployHook, { method: "POST" });
+          } catch {
+            console.error("::error::Unable to reach Render; the deploy hook URL was not logged.");
+            process.exit(1);
+          }
+
+          if (!response.ok) {
+            console.error(`::error::Render deployment trigger failed (HTTP ${response.status}).`);
+            process.exit(1);
+          }
+
+          console.log("Render staging deployment triggered.");
+          NODE
