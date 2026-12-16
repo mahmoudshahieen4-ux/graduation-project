@@ -119,6 +119,27 @@ To verify Gemini credentials and model availability from a trusted local environ
 
 `render.yaml` defines a single service with `VITE_API_BASE` unset and `ALLOWED_ORIGINS` marked `sync: false`; fill that value with the service's exact HTTPS URL after creation. Create a private R2 bucket and keep its credentials in Render's secret settings. In Atlas Network Access, add Render's published outbound CIDR ranges for the service region and use a staging-scoped database user. Do not open access to `0.0.0.0/0`.
 
+### Production-path HTTP smoke test
+
+The smoke script creates a uniquely named synthetic patient and pending doctor, approves the doctor with the supplied admin account, records patient consent and doctor assignment, submits a generated sample PNG to the diagnosis endpoint, records a doctor review, verifies the patient's review notification and a two-way chat, then logs out each account. It prints only step names and HTTP status codes. The created fake accounts and records are intentionally left in the database; run it only against an isolated staging database.
+
+Start the built server with `NODE_ENV=production`, the isolated staging `MONGODB_URI`, a valid `JWT_SECRET`, HTTPS `ALLOWED_ORIGINS`, and the configured storage driver. The diagnosis step also requires a working `GEMINI_API_KEY`; use staging storage (`STORAGE_DRIVER=local` for an isolated local run if permitted, or `s3` for deployed staging). Build and start the application:
+
+```powershell
+npm run build
+npm start
+```
+
+In another terminal, securely load the three smoke variables from a secret manager, without printing or putting the admin password in shell history:
+
+```powershell
+$env:BASE_URL = "http://127.0.0.1:3000"
+# Load ADMIN_EMAIL and ADMIN_PASSWORD from the staging secret store.
+npm run smoke
+```
+
+For a deployed Render staging service, use its HTTPS URL as `BASE_URL`. The smoke command does not create an admin, seed the database, or configure external services; complete those owner actions first.
+
 The service health check is `GET /readyz`; `/healthz` only indicates that the process is alive. After deployment, verify `/readyz`, login and cookie refresh, signed object URLs, Socket.IO connection/recovery, and the staging smoke/load tests. Render Free services sleep after 15 minutes without inbound traffic and use an ephemeral filesystem, so this layout is for fake-data staging/demo only—not real patient data or continuous availability. Review [R2 pricing and free-tier limits](https://developers.cloudflare.com/r2/pricing/).
 
 The Vercel frontend plus a separate Render API remains optional but is not recommended: cross-site cookies may be blocked or restricted by browsers. If that split is intentionally used, `vercel.json` is retained for compatibility; Vite's HTTPS API-origin check runs only on Vercel builds. See [the hosting decision](DECISIONS.md).
