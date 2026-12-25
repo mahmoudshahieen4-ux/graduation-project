@@ -92,6 +92,24 @@ test("HTTP security headers and rate limiting", async (t) => {
     "true",
   );
 
+  const loopbackCorsResponse = await fetch(`${baseUrl}/api/config`, {
+    headers: { Origin: "http://127.0.0.1:5173" },
+  });
+  assert.equal(loopbackCorsResponse.status, 200);
+  assert.equal(
+    loopbackCorsResponse.headers.get("access-control-allow-origin"),
+    "http://127.0.0.1:5173",
+  );
+
+  const devPortCorsResponse = await fetch(`${baseUrl}/api/config`, {
+    headers: { Origin: "http://localhost:5000" },
+  });
+  assert.equal(devPortCorsResponse.status, 200);
+  assert.equal(
+    devPortCorsResponse.headers.get("access-control-allow-origin"),
+    "http://localhost:5000",
+  );
+
   const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

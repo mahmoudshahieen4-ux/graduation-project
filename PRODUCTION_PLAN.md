@@ -317,9 +317,42 @@
   - Done when: checklist signed off by the owner.
   - Status: automated safeguards for demo access, production seeding, rate limits, consent, audit logs, and preliminary/demo-result labels are covered locally. Secret rotation, backup restore, live privacy-policy review, and owner sign-off remain outstanding.
 
+## PHASE 7 - Operational completion
+
+- [~] **7.1 Reproducible local operations**
+  - Do: keep Docker Compose runnable from a clean checkout with local defaults, health checks, and isolated data volumes.
+  - Done when: Compose renders without required secret variables and app/MongoDB/MinIO expose valid health checks.
+  - Status: local Compose defaults and service health checks were added. A live container startup still requires Docker Engine/WSL.
+
+- [~] **7.2 Automated delivery**
+  - Do: CI runs typecheck/lint, Node tests, Playwright, dependency audit, and production build.
+  - Done when: every PR runs the complete pipeline and only a passing build can be deployed.
+  - Status: pipeline is configured; hosted runner execution and branch protection settings remain owner actions.
+
+- [~] **7.3 Staging verification**
+  - Do: verify HTTPS, cookies, WebSockets, Atlas, private object storage, Gemini, TURN, smoke flow, and load targets in isolated staging.
+  - Done when: `/readyz`, smoke, and load evidence are recorded for the real staging URL.
+  - Status: scripts and deployment configuration exist, but provider credentials and a live staging URL are required.
+
+- [~] **7.4 Backup and restore evidence**
+  - Do: test a real backup and namespace-mapped restore on scratch MongoDB.
+  - Done when: source/scratch counts and application reads are recorded with the backup hash.
+  - Status: procedures are documented; Database Tools and a reachable scratch MongoDB are required.
+
+- [~] **7.5 Owner sign-off**
+  - Do: complete secret rotation, privacy/legal review, accessibility sign-off, monitoring, HTTPS, and rollback approval.
+  - Done when: the production checklist is signed and retained outside the demo repository.
+
 ---
 
 ## Progress log
+
+### Phase 7 - 2026-12-25 - Operational completion
+
+- Added local Docker Compose defaults and health checks for MongoDB, MinIO, initialization, and the application.
+- Validated the Compose model with `docker compose config`; provider credentials and a live container engine are still external prerequisites.
+- Added a Phase 7 section that separates repository-verifiable work from staging, backup, and owner sign-off actions.
+- Verified 69 Node tests, 9 Playwright tests, TypeScript, production build, and production dependency audit.
 
 ### step 5.1 — 2026-12-16 — Data fetching migration started
 

@@ -160,6 +160,7 @@ The Compose stack starts the app, MongoDB, and MinIO; MinIO creates the private 
 
 ## Current environment status
 
-The repository environment used for the 2026-12-09 pagination benchmark has no local MongoDB service or MongoDB Database Tools installed. The backup and scratch-restore workflow is documented but has not yet been exercised here; do not treat this as a verified production backup until a restore is completed on an isolated database.
+The repository environment used for the 2026-12-09 pagination benchmark has no working local MongoDB service or MongoDB Database Tools installed. The backup and scratch-restore workflow is documented but has not yet been exercised here; do not treat this as a verified production backup until a restore is completed on an isolated database.
 
-The current development environment has a MongoDB Atlas URI configured, but its connection attempt failed. The development server now falls back to in-memory demo storage and serves the UI; this does not provide persistence and must not be used as a production database. Configure the API host's Atlas network access and database user before deployment. Docker CLI is unavailable in this environment, so Compose startup remains unverified.
+The current development environment has a MongoDB Atlas URI configured, but its connection attempt failed. The development server now falls back to in-memory demo storage and serves the UI; this does not provide persistence and must not be used as a production database. Configure the API host's Atlas network access and database user before deployment.
+Docker Compose configuration now validates with local defaults and service health checks. Live container startup remains pending until Docker Engine/WSL is available and the stack is started successfully.

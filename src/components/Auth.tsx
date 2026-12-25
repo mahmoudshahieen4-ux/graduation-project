@@ -99,7 +99,7 @@ async function apiRequest<T>(
 // ------------------- دوال التحقق (Zod) -------------------
 const loginSchema = z.object({
   email: z.string().email("البريد الإلكتروني غير صحيح"),
-  password: z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل"),
+  password: z.string().min(10, "كلمة المرور يجب أن تكون 10 أحرف على الأقل"),
 });
 
 
@@ -107,7 +107,7 @@ const registerSchema = z
   .object({
     name: z.string().min(2, "الاسم يجب أن يحتوي على حرفين على الأقل"),
     email: z.string().email("البريد الإلكتروني غير صحيح"),
-    password: z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل"),
+    password: z.string().min(10, "كلمة المرور يجب أن تكون 10 أحرف على الأقل"),
     confirmPassword: z.string(),
     role: z.nativeEnum(UserRole),
     age: z.union([

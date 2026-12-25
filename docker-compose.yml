@@ -15,13 +15,18 @@ services:
     command: server /data --console-address ":9001"
     restart: unless-stopped
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set a local MinIO username in .env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set a local MinIO password in .env}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin-change-me}
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     volumes:
       - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   minio-init:
     image: minio/mc:latest
@@ -34,8 +39,8 @@ services:
         until mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"; do sleep 2; done;
         mc mb --ignore-existing local/medical-diagnosis-files
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set a local MinIO username in .env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set a local MinIO password in .env}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin-change-me}
 
   app:
     build:
@@ -51,7 +56,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       MONGODB_URI: mongodb://mongo:27017/medical-diagnosis
-      JWT_SECRET: ${JWT_SECRET:?Set a strong local JWT secret in .env}
+      JWT_SECRET: ${JWT_SECRET:-local-only-jwt-secret-change-me-32chars}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ALLOWED_ORIGINS: http://localhost:3000
       COOKIE_SAME_SITE: lax
@@ -59,13 +64,19 @@ services:
       S3_BUCKET_NAME: medical-diagnosis-files
       S3_REGION: us-east-1
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?Set a local MinIO username in .env}
-      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Set a local MinIO password in .env}
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin-change-me}
       TURN_URL: ${TURN_URL:-}
       TURN_USERNAME: ${TURN_USERNAME:-}
       TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 
 volumes:
   mongo-data:

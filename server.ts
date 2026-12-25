@@ -99,7 +99,48 @@ if (IS_PRODUCTION && !configuredAllowedOrigins?.length) {
   throw new Error("ALLOWED_ORIGINS must contain the production frontend origin.");
 }
 const ALLOWED_ORIGINS =
-  configuredAllowedOrigins || ["http://localhost:3000", "http://localhost:5173"];
+  configuredAllowedOrigins || [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5000",
+    "http://127.0.0.1:5000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+  ];
+const ALLOWED_ORIGIN_SET = new Set(
+  ALLOWED_ORIGINS.map((origin) => origin.replace(/\/$/, "")),
+);
+function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/$/, "");
+}
+function isAllowedOrigin(origin: string): boolean {
+  const normalizedOrigin = normalizeOrigin(origin);
+  if (ALLOWED_ORIGIN_SET.has(normalizedOrigin)) return true;
+  if (IS_PRODUCTION) return false;
+
+  try {
+    const url = new URL(normalizedOrigin);
+    return (
+      ["localhost", "127.0.0.1", "::1"].includes(url.hostname) &&
+      ["http:", "https:"].includes(url.protocol)
+    );
+  } catch {
+    return false;
+  }
+}
+function isSameOriginRequest(req: express.Request): boolean {
+  const origin = req.get("Origin");
+  if (!origin) return true;
+  const host = req.get("Host");
+  if (!host) return false;
+  try {
+    const originUrl = new URL(normalizeOrigin(origin));
+    const protocol = req.protocol === "https" ? "https:" : "http:";
+    return originUrl.protocol === protocol && originUrl.host === host;
+  } catch {
+    return false;
+  }
+}
 if (
   IS_PRODUCTION &&
   ALLOWED_ORIGINS.some((origin) => new URL(origin).protocol !== "https:")
@@ -211,7 +252,9 @@ const httpServer = http.createServer(app);
 // T3.9: Socket.IO hardening - size limits and rate limiting
 const io = new SocketIOServer(httpServer, {
   cors: {
-    origin: ALLOWED_ORIGINS,
+    origin: (origin, callback) => {
+      callback(null, !origin || isAllowedOrigin(origin));
+    },
     credentials: true,
   },
   maxHttpBufferSize: 1024 * 1024, // T3.9: 1MB max per message
@@ -333,7 +376,7 @@ app.use(
 app.use(
   cors({
     origin: (origin, callback) => {
-      callback(null, !origin || ALLOWED_ORIGINS.includes(origin));
+      callback(null, !origin || isAllowedOrigin(origin));
     },
     credentials: true, // Allow cookies
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -348,7 +391,8 @@ app.use("/api", (req, res, next) => {
   if (
     !origin ||
     ["GET", "HEAD", "OPTIONS"].includes(req.method) ||
-    ALLOWED_ORIGINS.includes(origin)
+    isAllowedOrigin(origin) ||
+    isSameOriginRequest(req)
   ) {
     return next();
   }
@@ -1609,7 +1653,9 @@ app.get("/api/storage/:key", requireAuth as any, async (req, res) => {
     
     // Check ownership: scan images
     if (storageKey.startsWith("scans/")) {
-      const scan = await MedicalScanModel.findOne({ storageKey });
+      const scan = mongoEnabled
+        ? await MedicalScanModel.findOne({ storageKey }).lean()
+        : scans.find((item) => item.storageKey === storageKey);
       if (!scan) {
         return res.status(404).json({ error: "File not found" });
       }
@@ -1635,9 +1681,15 @@ app.get("/api/storage/:key", requireAuth as any, async (req, res) => {
     
     // Check ownership: verification documents
     if (storageKey.startsWith("verifications/")) {
-      const verification = await DoctorVerificationModel.findOne({
-        "documents.storageKey": storageKey,
-      });
+      const verification = mongoEnabled
+        ? await DoctorVerificationModel.findOne({
+            "documents.storageKey": storageKey,
+          }).lean()
+        : doctorVerifications.find((item) =>
+            (item.documents || []).some(
+              (document: any) => document.storageKey === storageKey,
+            ),
+          );
       
       if (!verification) {
         return res.status(404).json({ error: "File not found" });
@@ -1660,7 +1712,7 @@ app.get("/api/storage/:key", requireAuth as any, async (req, res) => {
       }
       
       // Find the document metadata
-      const doc = verification.documents.find(
+      const doc = (verification.documents || []).find(
         (d: any) => d.storageKey === storageKey,
       );
       
