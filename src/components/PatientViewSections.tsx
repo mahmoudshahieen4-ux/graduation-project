@@ -61,6 +61,8 @@ interface ProfileTabProps {
   patientPhoneRef: React.RefObject<HTMLInputElement | null>;
   scansCount: number;
   filesCount: number;
+  onDeleteAccount: () => void;
+  deletingAccount: boolean;
 }
 
 export function ProfileTab({
@@ -77,6 +79,8 @@ export function ProfileTab({
   patientPhoneRef,
   scansCount,
   filesCount,
+  onDeleteAccount,
+  deletingAccount,
 }: ProfileTabProps) {
   return (
     <div className="space-y-6">
@@ -163,6 +167,24 @@ export function ProfileTab({
           <Field label="الجنس" defaultValue={editablePatient.gender || ""} inputRef={patientGenderRef} disabled={!isEditing} />
           <Field label="الهاتف" defaultValue={editablePatient.phone || ""} inputRef={patientPhoneRef} disabled={!isEditing} />
         </div>
+      </div>
+
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-8 card-shadow-lg space-y-5">
+        <div>
+          <h3 className="font-black text-slate-800 text-lg">الخصوصية والبيانات</h3>
+          <p className="text-sm text-slate-600 leading-7 mt-2">
+            تُستخدم بياناتك لتقديم خدمات المتابعة والتحليل الأولي فقط. نتائج الذكاء الاصطناعي استشارية وليست تشخيصاً طبياً نهائياً.
+            يمكنك سحب موافقة التحليل، وطلب حذف حسابك والبيانات المرتبطة به نهائياً.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDeleteAccount}
+          disabled={deletingAccount}
+          className="w-full sm:w-auto rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-black text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+        >
+          {deletingAccount ? "جارٍ حذف الحساب والبيانات..." : "حذف حسابي والبيانات نهائياً"}
+        </button>
       </div>
     </div>
   );

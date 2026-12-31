@@ -207,6 +207,7 @@ test("patient upload, doctor review, notification, and spoken chat flow", async 
       "base64",
     ),
   });
+  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "تحليل الأشعة بالذكاء الاصطناعي" }).click();
   await expect(page.getByText(/بيانات توضيحية/)).toBeVisible();
   await expect(page.getByText("تقييم توضيحي للفحص")).toBeVisible();
@@ -233,7 +234,7 @@ test("patient upload, doctor review, notification, and spoken chat flow", async 
   await page.reload();
   await page.getByRole("button", { name: "الإشعارات" }).click();
   await expect(page.getByText("تمت مراجعة فحصك")).toBeVisible();
-  await page.getByRole("button", { name: "إغلاق" }).click();
+  await page.getByRole("button", { name: "إغلاق", exact: true }).click();
   await page.getByRole("button", { name: "التواصل مع طبيبك" }).click();
 
   await expect(page.getByText(doctorReply)).toBeVisible();

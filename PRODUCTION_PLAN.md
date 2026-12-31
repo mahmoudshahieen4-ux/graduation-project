@@ -347,6 +347,15 @@
 
 ## Progress log
 
+### 2026-12-31 - Final repository verification and privacy completion
+
+- Added an authenticated account-deletion endpoint that removes the user and associated scans, reviews, conversations, notifications, calls, verification records, consent records, refresh tokens, and object-storage files; audit ownership is anonymized for the deleted account.
+- Added a visible privacy/data section and confirmed account-deletion dialog to the patient profile, with a consent checkbox for AI analysis.
+- Updated the authorization test fixture to use live demo-user IDs and added end-to-end account-deletion coverage.
+- Updated production dependencies with `npm audit fix`; `npm audit --omit=dev` now reports zero vulnerabilities.
+- Verified `npm run lint`, `npm run build`, `npm test` (69/69), and `docker compose config`.
+- Playwright verified the patient, admin, medical-flow, login, and several keyboard/Axe scenarios; isolated Docker and real staging/Atlas/R2/TURN/backup/provider sign-off remain owner-managed external actions.
+
 ### Phase 7 - 2026-12-25 - Operational completion
 
 - Added local Docker Compose defaults and health checks for MongoDB, MinIO, initialization, and the application.

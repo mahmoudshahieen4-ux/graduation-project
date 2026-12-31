@@ -12,6 +12,8 @@ interface PatientScanInputPanelProps {
   scanning: boolean;
   onAnalyze: () => void;
   onSaveWithoutAnalysis: () => void;
+  consentGranted: boolean;
+  onConsentChange: (granted: boolean) => void;
 }
 
 export default function PatientScanInputPanel({
@@ -24,6 +26,8 @@ export default function PatientScanInputPanel({
   scanning,
   onAnalyze,
   onSaveWithoutAnalysis,
+  consentGranted,
+  onConsentChange,
 }: PatientScanInputPanelProps) {
   return (
     <div className="bg-white border border-slate-200/80 rounded-3xl p-6 card-shadow-lg hover:shadow-xl transition-all duration-500 space-y-5 hover-lift animate-slide-in">
@@ -92,6 +96,17 @@ export default function PatientScanInputPanel({
           ⚠️ {uploadError}
         </p>
       )}
+      <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 leading-relaxed">
+        <input
+          type="checkbox"
+          checked={consentGranted}
+          onChange={(event) => onConsentChange(event.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-blue-600"
+        />
+        <span>
+          أوافق على إرسال الصورة إلى الذكاء الاصطناعي للتحليل الأولي وأن النتيجة ليست تشخيصاً طبياً نهائياً.
+        </span>
+      </label>
       <button
         onClick={onAnalyze}
         disabled={scanning}

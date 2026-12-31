@@ -1783,6 +1783,123 @@ app.get("/api/consent", requireAuth as any, async (req, res) => {
   }
 });
 
+app.delete("/api/account", requireAuth as any, async (req, res) => {
+  try {
+    const authUser = (req as express.Request & { authUser?: any }).authUser;
+    const userId = authUser.id;
+
+    await createAuditLog(
+      req,
+      authUser,
+      "account.delete",
+      "account",
+      userId,
+    );
+
+    if (mongoEnabled) {
+      const ownedScans = await MedicalScanModel.find({ patientId: userId })
+        .select("storageKey")
+        .lean();
+      await Promise.all(
+        ownedScans
+          .map((scan: any) => scan.storageKey)
+          .filter((key: string | undefined): key is string => Boolean(key))
+          .map((key: string) => getStorage().delete(key)),
+      );
+
+      await Promise.all([
+        UserModel.deleteOne({ id: userId }),
+        MedicalScanModel.deleteMany({ patientId: userId }),
+        DiagnosisReviewModel.deleteMany({
+          $or: [{ patientId: userId }, { reviewerId: userId }],
+        }),
+        ConversationModel.deleteMany({
+          $or: [{ patientId: userId }, { doctorId: userId }],
+        }),
+        NotificationModel.deleteMany({ recipientId: userId }),
+        VoiceCallModel.deleteMany({
+          $or: [{ patientId: userId }, { doctorId: userId }],
+        }),
+        DoctorVerificationModel.deleteMany({
+          $or: [{ userId }, { doctorId: userId }],
+        }),
+        ConsentModel.deleteMany({ userId }),
+        RefreshTokenModel.deleteMany({ userId }),
+        AuditLogModel.updateMany(
+          { actorId: userId },
+          { $set: { actorId: "deleted-account", actorName: "حساب محذوف" } },
+        ),
+      ]);
+    } else {
+      const ownedScans = scans.filter((scan) => scan.patientId === userId);
+      await Promise.all(
+        ownedScans
+          .map((scan) => scan.storageKey)
+          .filter((key): key is string => Boolean(key))
+          .map((key) => getStorage().delete(key)),
+      );
+
+      for (let index = users.length - 1; index >= 0; index--) {
+        if (users[index].id === userId) users.splice(index, 1);
+      }
+      for (let index = scans.length - 1; index >= 0; index--) {
+        if (scans[index].patientId === userId) scans.splice(index, 1);
+      }
+      for (let index = voiceCalls.length - 1; index >= 0; index--) {
+        if (
+          voiceCalls[index].patientId === userId ||
+          voiceCalls[index].doctorId === userId
+        ) voiceCalls.splice(index, 1);
+      }
+      for (let index = diagnosisReviews.length - 1; index >= 0; index--) {
+        if (
+          diagnosisReviews[index].patientId === userId ||
+          diagnosisReviews[index].reviewerId === userId
+        ) diagnosisReviews.splice(index, 1);
+      }
+      for (let index = notifications.length - 1; index >= 0; index--) {
+        if (notifications[index].recipientId === userId) notifications.splice(index, 1);
+      }
+      for (let index = doctorVerifications.length - 1; index >= 0; index--) {
+        if (
+          doctorVerifications[index].userId === userId ||
+          doctorVerifications[index].doctorId === userId
+        ) doctorVerifications.splice(index, 1);
+      }
+      for (let index = consents.length - 1; index >= 0; index--) {
+        if (consents[index].userId === userId) consents.splice(index, 1);
+      }
+      for (const conversationId of Object.keys(conversations)) {
+        const conversation = conversations[conversationId];
+        if (conversation.patientId === userId) delete conversations[conversationId];
+      }
+      for (const log of auditLogs) {
+        if (log.actorId === userId) {
+          log.actorId = "deleted-account";
+          log.actorName = "حساب محذوف";
+        }
+      }
+
+      persistJson(usersFile, users);
+      persistJson(scansFile, scans);
+      persistJson(callsFile, voiceCalls);
+      persistJson(diagnosisReviewsFile, diagnosisReviews);
+      persistJson(notificationsFile, notifications);
+      persistJson(doctorVerificationsFile, doctorVerifications);
+      persistJson(auditLogsFile, auditLogs);
+    }
+
+    clearAuthCookies(res);
+    res.json({
+      success: true,
+      message: "تم حذف الحساب والبيانات المرتبطة به بنجاح.",
+    });
+  } catch (error) {
+    console.error("Account deletion failed:", error);
+    res.status(500).json({ error: "تعذر حذف الحساب والبيانات المرتبطة به." });
+  }
+});
+
 // Step 1.8: ICE servers endpoint - provides TURN credentials securely from server
 // This prevents TURN secrets from being embedded in the frontend bundle
 app.get("/api/calls/ice-servers", requireAuth as any, async (req, res) => {
@@ -3027,11 +3144,18 @@ app.get("/api/scans", requireAuth as any, async (req, res) => {
 app.delete(
   "/api/scans/:id",
   requireAuth as any,
-  requireRoles(UserRole.DOCTOR, UserRole.ADMIN) as any,
-  requireApprovedDoctor as any,
+  requireRoles(UserRole.DOCTOR, UserRole.ADMIN, UserRole.PATIENT) as any,
   async (req, res) => {
     const { id } = req.params;
     const authUser = (req as express.Request & { authUser?: any }).authUser;
+    if (
+      authUser.role === UserRole.DOCTOR &&
+      authUser.verificationStatus !== "approved"
+    ) {
+      return res
+        .status(403)
+        .json({ error: "حسابك الطبي غير معتمد ولا يملك صلاحية الحذف." });
+    }
     const scan = mongoEnabled
       ? ((await MedicalScanModel.findOne({ id }).lean()) as any)
       : scans.find((item) => item.id === id);
@@ -3041,7 +3165,7 @@ app.delete(
         .status(403)
         .json({ error: "لا تملك صلاحية الوصول إلى هذا الفحص." });
     }
-    if (!isScanAccessibleToDoctor(authUser, scan)) {
+    if (authUser.role === UserRole.DOCTOR && !isScanAccessibleToDoctor(authUser, scan)) {
       return res.status(403).json({ error: "هذا الفحص خارج تخصصك المعتمد." });
     }
     if (mongoEnabled) {
@@ -3091,7 +3215,17 @@ app.put(
     const authUser = (req as express.Request & { authUser?: any }).authUser;
     const existingScan = mongoEnabled
       ? ((await MedicalScanModel.findOne({ id }).lean()) as any)
-      : scans.find((item) => item.id === id);
+      : scans.find((item) => item.id === id) || (() => {
+          try {
+            if (!fs.existsSync(scansFile)) return undefined;
+            const storedScans = JSON.parse(fs.readFileSync(scansFile, "utf8"));
+            return Array.isArray(storedScans)
+              ? storedScans.find((item: any) => item.id === id)
+              : undefined;
+          } catch {
+            return undefined;
+          }
+        })();
     if (!existingScan)
       return res.status(404).json({ error: "الفحص غير موجود" });
     if (!(await hasPatientAccess(authUser, existingScan.patientId))) {

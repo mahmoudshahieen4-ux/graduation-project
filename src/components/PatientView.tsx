@@ -53,6 +53,9 @@ export default function PatientView({ user }: PatientViewProps) {
   const [scanStatusMsg, setScanStatusMsg] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [scanSpecialty, setScanSpecialty] = useState("general");
+  const [aiConsentGranted, setAiConsentGranted] = useState(false);
+  const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   /* ---------------- profile state --------------- */
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(user.avatarUrl);
@@ -74,6 +77,16 @@ export default function PatientView({ user }: PatientViewProps) {
   /* ---------------- floating chatbot launcher --------------- */
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isChatMaximized, setIsChatMaximized] = useState(false);
+
+  useEffect(() => {
+    api.get("/api/consent?type=ai_analysis")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json();
+        setAiConsentGranted(Boolean(data.hasConsent));
+      })
+      .catch(() => setAiConsentGranted(false));
+  }, []);
 
   /* ------------------------------------------------------------------ */
   /*  data fetching                                                      */
@@ -164,8 +177,17 @@ export default function PatientView({ user }: PatientViewProps) {
   };
 
   const removePatientFile = (scanId: string) => {
-    setPatientFiles((prev) => prev.filter((scan: MedicalScan) => scan.id !== scanId));
-    setScansList((prev) => prev.filter((scan: MedicalScan) => scan.id !== scanId));
+    void api.delete(`/api/scans/${scanId}`)
+      .then(async (response) => {
+        if (!response.ok) {
+          const error = await response.json().catch(() => null);
+          throw new Error(error?.error || "تعذر حذف السجل.");
+        }
+        setPatientFiles((prev) => prev.filter((scan: MedicalScan) => scan.id !== scanId));
+        setScansList((prev) => prev.filter((scan: MedicalScan) => scan.id !== scanId));
+        void queryClient.invalidateQueries({ queryKey: ["patient-scans", user.id] });
+      })
+      .catch((error: Error) => setUploadError(error.message));
   };
 
   const addRawFileToHistory = async () => {
@@ -208,6 +230,11 @@ export default function PatientView({ user }: PatientViewProps) {
   const runAnalysis = async (targetImage: string, overrideScanType?: ScanType) => {
     if (!targetImage) {
       setUploadError("يرجى اختيار أشعة أو تحليل طبي أولاً.");
+      return;
+    }
+    if (!aiConsentGranted) {
+      setUploadError("يجب الموافقة على إرسال الصورة للتحليل بالذكاء الاصطناعي أولاً.");
+      setActiveTab("scan");
       return;
     }
     setActiveTab("scan");
@@ -266,6 +293,25 @@ export default function PatientView({ user }: PatientViewProps) {
     reader.readAsDataURL(file);
   };
 
+  const deleteAccount = async () => {
+    setDeletingAccount(true);
+    try {
+      const response = await api.delete("/api/account");
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.error || "تعذر حذف الحساب والبيانات.");
+      }
+      localStorage.removeItem("med_user");
+      localStorage.removeItem("med_token");
+      window.location.reload();
+    } catch (error: any) {
+      setUploadError(error.message || "تعذر حذف الحساب والبيانات.");
+      setShowDeleteAccountConfirm(false);
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   /* ------------------------------------------------------------------ */
   /*  UI                                                                 */
   /* ------------------------------------------------------------------ */
@@ -316,6 +362,8 @@ export default function PatientView({ user }: PatientViewProps) {
               patientPhoneRef={patientPhoneRef}
               scansCount={scansList.length}
               filesCount={patientFiles.length}
+              onDeleteAccount={() => setShowDeleteAccountConfirm(true)}
+              deletingAccount={deletingAccount}
             />
           )}
 
@@ -353,6 +401,12 @@ export default function PatientView({ user }: PatientViewProps) {
                   scanning={scanning}
                   onAnalyze={handleRunAnalysis}
                   onSaveWithoutAnalysis={addRawFileToHistory}
+                  consentGranted={aiConsentGranted}
+                  onConsentChange={(granted) => {
+                    setAiConsentGranted(granted);
+                    void api.post("/api/consent", { consentType: "ai_analysis", granted })
+                      .catch(() => setUploadError("تعذر حفظ اختيار الموافقة."));
+                  }}
                 />
               </div>
 
@@ -373,6 +427,35 @@ export default function PatientView({ user }: PatientViewProps) {
           )}
         </main>
       </div>
+
+      {showDeleteAccountConfirm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-right shadow-2xl">
+            <h3 id="delete-account-title" className="text-lg font-black text-slate-900">حذف الحساب نهائياً؟</h3>
+            <p className="mt-3 text-sm leading-7 text-slate-600">
+              سيؤدي هذا الإجراء إلى حذف حسابك والفحوصات والمحادثات والإشعارات والاتصالات والموافقات المرتبطة به. لا يمكن التراجع عنه.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowDeleteAccountConfirm(false)}
+                disabled={deletingAccount}
+                className="flex-1 rounded-2xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={() => void deleteAccount()}
+                disabled={deletingAccount}
+                className="flex-1 rounded-2xl bg-rose-600 px-4 py-3 text-sm font-black text-white disabled:opacity-50"
+              >
+                {deletingAccount ? "جارٍ الحذف..." : "تأكيد الحذف"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <PatientChatOverlay
         isOpen={isChatOpen}
