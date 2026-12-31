@@ -14,6 +14,14 @@ test("login screen has no serious accessibility violations", async ({ page }) =>
   expect(serious).toEqual([]);
 });
 
+test("privacy policy page is directly accessible and linked from login", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "سياسة الخصوصية والبيانات" })).toBeVisible();
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "سياسة الخصوصية والبيانات" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "العودة إلى النظام" })).toBeVisible();
+});
+
 test("restoring an unauthenticated session does not call logout repeatedly", async ({ page }) => {
   let logoutRequests = 0;
   page.on("request", (request) => {

@@ -24,7 +24,7 @@ const SEED = 20261213;
 const SEED_PREFIX = "seed-";
 const SEED_EMAIL_DOMAIN = "@seed.test";
 const ANCHOR_DATE = new Date("2026-12-01T00:00:00.000Z");
-export const DOCTORS_PER_SPECIALTY = 2;
+export const DOCTORS_PER_SPECIALTY = 8;
 const PATIENT_COUNT = 2_000;
 const SCAN_COUNT = 10_000;
 const SEED_PLACEHOLDER_KEY = "seed/placeholder.svg";
@@ -48,7 +48,13 @@ const reviewStatuses = [
 ] as const;
 const verificationStatuses = [
   "approved",
+  "approved",
+  "approved",
+  "approved",
+  "approved",
   "pending",
+  "rejected",
+  "suspended",
 ] as const;
 
 function stableId(category: string, index: number): string {
@@ -144,7 +150,7 @@ async function seedData(password: string): Promise<void> {
         certifications: ["شهادة تجريبية"],
         yearsOfExperience: 1 + ((doctorIndex * 7) % 35),
         licenseNumber: `SEED-LICENSE-${String(doctorIndex).padStart(4, "0")}`,
-        avatarUrl: "/default-avatar.svg",
+        avatarUrl: `/avatars/doctor-${((doctorIndex - 1) % 6) + 1}.svg`,
       };
       doctors.push(doctor);
       specialtyDoctors.push(doctor);
@@ -173,6 +179,7 @@ async function seedData(password: string): Promise<void> {
       age: 18 + ((index * 13) % 70),
       gender: (["male", "female", "other"] as const)[index % 3],
       assignedDoctorIds: [...new Set(assignedDoctorIds)],
+      avatarUrl: `/avatars/patient-${((index) % 4) + 1}.svg`,
     };
   });
   const admin = {
@@ -181,6 +188,7 @@ async function seedData(password: string): Promise<void> {
     passwordHash,
     name: "مشرف تجريبي",
     role: "admin",
+    avatarUrl: "/default-avatar.svg",
   };
   await insertInBatches(UserModel, [admin, ...doctors, ...patients]);
 

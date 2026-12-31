@@ -42,7 +42,7 @@ const demoServer = spawn(
         "http://127.0.0.1:4173",
       ].join(","),
       JWT_SECRET: "graduation-demo-local-secret-never-use-in-production",
-      VITE_API_BASE: `http://localhost:${port}`,
+      VITE_API_BASE: "",
     },
   },
 );

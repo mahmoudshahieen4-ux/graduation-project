@@ -100,7 +100,7 @@ export async function bootstrapAdmin(
         email,
         name,
         role: UserRole.ADMIN,
-        avatarUrl: "",
+        avatarUrl: "/default-avatar.svg",
         passwordHash: await dependencies.hashPassword(password, 12),
       };
 

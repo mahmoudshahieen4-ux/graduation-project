@@ -14,6 +14,7 @@ import compression from "compression";
 import rateLimit from "express-rate-limit";
 import cors from "cors"; // Step 1.5: Explicit CORS middleware
 import cookieParser from "cookie-parser"; // Step 1.4: Cookie parser for httpOnly cookies
+import pino from "pino";
 import {
   User,
   UserRole,
@@ -241,6 +242,34 @@ const ConsentModel: any = ConsentModelTyped;
 // ==========================================
 const app = express();
 
+const logger = pino({
+  level: process.env.LOG_LEVEL || "info",
+  redact: {
+    paths: [
+      "req.headers.authorization",
+      "req.headers.cookie",
+      "*.password",
+      "*.passwordHash",
+      "*.token",
+      "*.refreshToken",
+      "*.accessToken",
+      "*.imageUrl",
+      "*.audioData",
+      "*.geminiApiKey",
+    ],
+    censor: "[REDACTED]",
+  },
+});
+
+const requestMetrics = {
+  requests: 0,
+  status2xx: 0,
+  status3xx: 0,
+  status4xx: 0,
+  status5xx: 0,
+  startedAt: Date.now(),
+};
+
 initializeStorage(createStorageAdapterFromEnv(process.env, IS_PRODUCTION));
 
 // T3.2: Trust proxy for rate limiting behind reverse proxy
@@ -327,12 +356,16 @@ function getStorageCspOrigins(): string[] {
 }
 
 function getWebSocketCspOrigins(): string[] {
-  return ALLOWED_ORIGINS.map((origin) => {
+  const origins = ALLOWED_ORIGINS.map((origin) => {
     const url = new URL(origin);
     if (url.protocol === "https:") return `wss://${url.host}`;
     if (url.protocol === "http:") return `ws://${url.host}`;
     throw new Error("ALLOWED_ORIGINS entries must use HTTP or HTTPS.");
   });
+  if (!IS_PRODUCTION) {
+    origins.push("ws://localhost:*", "ws://127.0.0.1:*");
+  }
+  return [...new Set(origins)];
 }
 
 const storageCspOrigins = getStorageCspOrigins();
@@ -404,6 +437,26 @@ app.use(compression());
 
 // Step 1.4: Cookie parser middleware
 app.use(cookieParser());
+
+app.use((req, res, next) => {
+  const startedAt = process.hrtime.bigint();
+  res.on("finish", () => {
+    const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+    requestMetrics.requests++;
+    if (res.statusCode >= 500) requestMetrics.status5xx++;
+    else if (res.statusCode >= 400) requestMetrics.status4xx++;
+    else if (res.statusCode >= 300) requestMetrics.status3xx++;
+    else if (res.statusCode >= 200) requestMetrics.status2xx++;
+
+    logger.info({
+      event: "http_request_completed",
+      method: req.method,
+      statusCode: res.statusCode,
+      durationMs: Math.round(durationMs * 100) / 100,
+    });
+  });
+  next();
+});
 
 // Step 1.5: Body size limits - reduced from 50mb to reasonable limits
 // Most JSON requests should be small; only scan uploads need larger limits
@@ -557,7 +610,7 @@ const demoDoctors = demoDoctorProfiles.map((doctor, index) => ({
   phone: `010${String(10000000 + index).slice(-8)}`,
   qualifications: "دكتوراه في التخصص الطبي",
   certifications: ["شهادة تخصص مهني", "عضوية نقابة الأطباء"],
-  avatarUrl: "/default-avatar.svg",
+  avatarUrl: `/avatars/doctor-${(index % 6) + 1}.svg`,
 }));
 
 const users: User[] = IS_PRODUCTION
@@ -568,9 +621,13 @@ const users: User[] = IS_PRODUCTION
         email: "doctor@medical.ai",
         name: "د. أحمد إبراهيم",
         role: UserRole.DOCTOR,
-        avatarUrl: "/default-avatar.svg",
+        avatarUrl: "/avatars/doctor-1.svg",
         specialty: "أخصائي أمراض الصدر والرئة",
-        verificationStatus: "pending",
+        verificationStatus: "approved",
+        reviewedBy: "admin-1",
+        reviewedByName: "م. كريم مصطفى",
+        reviewedAt: "2026-01-10T10:00:00.000Z",
+        approvedAt: "2026-01-10T10:00:00.000Z",
         phone: "01002345678",
       },
       ...demoDoctors,
@@ -579,7 +636,7 @@ const users: User[] = IS_PRODUCTION
         email: "patient@medical.ai",
         name: "محمود شاهين",
         role: UserRole.PATIENT,
-        avatarUrl: "/default-avatar.svg",
+        avatarUrl: "/avatars/patient-1.svg",
         age: 24,
         gender: "ذكر",
         phone: "01223456789",
@@ -590,7 +647,7 @@ const users: User[] = IS_PRODUCTION
         email: "sarah@medical.ai",
         name: "سارة أحمد",
         role: UserRole.PATIENT,
-        avatarUrl: "/default-avatar.svg",
+        avatarUrl: "/avatars/patient-2.svg",
         age: 35,
         gender: "أنثى",
         phone: "01119876543",
@@ -601,7 +658,7 @@ const users: User[] = IS_PRODUCTION
         email: "ali@medical.ai",
         name: "علي رضا",
         role: UserRole.PATIENT,
-        avatarUrl: "/default-avatar.svg",
+        avatarUrl: "/avatars/patient-3.svg",
         age: 62,
         gender: "ذكر",
         phone: "01554321098",
@@ -612,7 +669,7 @@ const users: User[] = IS_PRODUCTION
         email: "admin@medical.ai",
         name: "م. كريم مصطفى",
         role: UserRole.ADMIN,
-        avatarUrl: "/default-avatar.svg",
+        avatarUrl: "/avatars/patient-4.svg",
       },
     ];
 
@@ -662,7 +719,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
         scanType: ScanType.MRI,
         uploadedAt: new Date(Date.now() - 3600000 * 24).toISOString(),
         status: ScanStatus.COMPLETED,
-        imageUrl: "/demo-scan.svg",
+        imageUrl: "/scan-mri.svg",
         result: {
           diagnosis: "ورم حميد طفيف في الفص الصدغي الأيسر (Mild Meningioma)",
           confidence: 89,
@@ -694,7 +751,7 @@ const scans: MedicalScan[] = IS_PRODUCTION
         scanType: ScanType.CT,
         uploadedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
         status: ScanStatus.COMPLETED,
-        imageUrl: "/demo-scan.svg",
+        imageUrl: "/scan-ct.svg",
         result: {
           diagnosis: "التهاب حاد في الجيوب الأنفية (Acute Sinusitis)",
           confidence: 94,
@@ -795,6 +852,13 @@ try {
 }
 for (const user of users as any[]) {
   if (user.role !== UserRole.DOCTOR) continue;
+  if (!IS_PRODUCTION && user.id === "doc-1") {
+    user.verificationStatus = "approved";
+    user.reviewedBy = "admin-1";
+    user.reviewedByName = "م. كريم مصطفى";
+    user.reviewedAt = "2026-01-10T10:00:00.000Z";
+    user.approvedAt = "2026-01-10T10:00:00.000Z";
+  }
   const hasApprovalEvidence =
     typeof user.reviewedBy === "string" &&
     !!user.reviewedBy.trim() &&
@@ -901,6 +965,31 @@ app.get("/readyz", (_req, res) => {
     status: ready ? "ready" : "not_ready",
   });
 });
+
+app.get(
+  "/api/metrics",
+  requireAuth as any,
+  requireRoles(UserRole.ADMIN) as any,
+  (_req, res) => {
+    const memory = process.memoryUsage();
+    res.json({
+      service: "medical-diagnosis-system",
+      uptimeSeconds: Math.round((Date.now() - requestMetrics.startedAt) / 1000),
+      requests: requestMetrics.requests,
+      status: {
+        "2xx": requestMetrics.status2xx,
+        "3xx": requestMetrics.status3xx,
+        "4xx": requestMetrics.status4xx,
+        "5xx": requestMetrics.status5xx,
+      },
+      process: {
+        rssBytes: memory.rss,
+        heapUsedBytes: memory.heapUsed,
+        activeSocketConnections: io.engine.clientsCount,
+      },
+    });
+  },
+);
 
 // Step 2.2: Use connectDatabase from src/models/index.ts
 async function connectDatabase() {
@@ -3278,7 +3367,9 @@ app.put(
       !Array.isArray(recommendations) ||
       typeof recommendedSpecialty !== "string" ||
       !Object.values(Severity).includes(severity as Severity) ||
-      (reviewStatus !== "approved" && reviewStatus !== "rejected")
+      (reviewStatus !== "approved" &&
+        reviewStatus !== "rejected" &&
+        reviewStatus !== "additional_information_required")
     ) {
       return res
         .status(400)
@@ -3363,7 +3454,10 @@ app.put(
 
       // Create notification for the patient with full review details
       await createNotification(existingScan.patientId, {
-        type: reviewStatus === "approved" ? "approval" : "rejection",
+        type:
+          reviewStatus === "additional_information_required"
+            ? "scan_additional_info_required"
+            : "scan_reviewed",
         eventKey: `${review.id}:patient`,
         title:
           reviewStatus === "approved"
@@ -5997,6 +6091,7 @@ async function startServer() {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
+      ...(process.env.DISABLE_HMR === "true" ? { server: { middlewareMode: true, hmr: false } } : {}),
       appType: "spa",
     });
     app.use(vite.middlewares);

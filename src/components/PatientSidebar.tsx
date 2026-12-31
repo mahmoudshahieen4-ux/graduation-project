@@ -45,7 +45,7 @@ export default function PatientSidebar({
             <Activity className="w-6 h-6 text-[#5FE1D8] animate-pulse" style={{ animationDuration: "2s" }} />
           </div>
           <div>
-            <h1 className="font-black text-sm leading-tight">مركز التنبؤ الطبي المتكامل</h1>
+            <h2 className="font-black text-sm leading-tight">مركز التنبؤ الطبي المتكامل</h2>
             <p className="text-[10px] text-white/70 mt-1 font-semibold">منصتك الرقمية للتشخيص والمتابعة</p>
           </div>
         </div>

@@ -4,12 +4,25 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { SPECIALTY_KEYS } from "../src/shared/specialties.ts";
 import { DOCTORS_PER_SPECIALTY } from "../scripts/seed.ts";
+import { existsSync } from "node:fs";
 
 const seedScript = resolve(process.cwd(), "scripts", "seed.ts");
 const tsxCli = resolve(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
 
-test("seed script creates exactly 50 fake doctors", () => {
-  assert.equal(SPECIALTY_KEYS.length * DOCTORS_PER_SPECIALTY, 50);
+test("seed script creates 8 fake doctors per specialty", () => {
+  assert.equal(SPECIALTY_KEYS.length * DOCTORS_PER_SPECIALTY, 200);
+  assert.equal(DOCTORS_PER_SPECIALTY, 8);
+});
+
+test("local account and scan artwork is available", () => {
+  for (let index = 1; index <= 6; index++) {
+    assert.equal(existsSync(resolve(process.cwd(), "public", "avatars", `doctor-${index}.svg`)), true);
+  }
+  for (let index = 1; index <= 4; index++) {
+    assert.equal(existsSync(resolve(process.cwd(), "public", "avatars", `patient-${index}.svg`)), true);
+  }
+  assert.equal(existsSync(resolve(process.cwd(), "public", "scan-mri.svg")), true);
+  assert.equal(existsSync(resolve(process.cwd(), "public", "scan-ct.svg")), true);
 });
 
 test("seed script refuses production before connecting to a database", () => {

@@ -25,7 +25,7 @@ export interface UseSpeechReturn {
 
 const ARABIC_LANGS = ["ar-EG", "ar-SA"];
 
-function pickVoice(
+export function pickVoice(
   voices: SpeechSynthesisVoice[],
   preferredLang: string
 ): SpeechSynthesisVoice | null {

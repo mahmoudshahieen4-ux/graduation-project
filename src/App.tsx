@@ -6,9 +6,17 @@ const Auth = lazy(() => import("./components/Auth"));
 const DoctorDashboard = lazy(() => import("./components/DoctorDashboard"));
 const PatientView = lazy(() => import("./components/PatientView"));
 const AdminPanel = lazy(() => import("./components/AdminPanel"));
+const PrivacyPolicy = lazy(() => import("./components/PrivacyPolicy"));
 import { Activity, LogOut, User as UserIcon, ShieldAlert, Sparkles, Stethoscope } from "lucide-react";
 
 export default function App() {
+  if (window.location.pathname === "/privacy") {
+    return (
+      <Suspense fallback={<div className="min-h-screen" />}>
+        <PrivacyPolicy />
+      </Suspense>
+    );
+  }
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"dashboard">("dashboard");
@@ -187,7 +195,7 @@ export default function App() {
       </div>
       
       {/* GLOBAL Header Navigation: Stunning Glass Morphism */}
-      <header className="glass sticky top-0 z-40 px-4 py-3.5 card-shadow-xl border-b border-white/40 backdrop-blur-2xl animate-slide-down-fade">
+      <header className="glass sticky top-0 z-40 px-3 sm:px-4 py-2.5 sm:py-3.5 card-shadow-xl border-b border-white/40 backdrop-blur-2xl animate-slide-down-fade">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           
           {/* Logo brand - Enhanced */}
@@ -269,7 +277,7 @@ export default function App() {
       )}
 
       {/* Main Container Stage */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 pb-20">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 md:p-6 pb-16 sm:pb-20">
         {apiError && (
           <div
             role="alert"
@@ -290,7 +298,7 @@ export default function App() {
         {/* Render View depending on active accounts */}
         <Suspense fallback={<div className="min-h-[400px] flex items-center justify-center text-slate-500">جارٍ تحميل المحتوى...</div>}>
           {user.role === UserRole.PATIENT ? (
-            <PatientView user={user} />
+            <PatientView user={user} onLogout={handleLogout} />
           ) : user.role === UserRole.ADMIN ? (
             <AdminPanel user={user} />
           ) : (

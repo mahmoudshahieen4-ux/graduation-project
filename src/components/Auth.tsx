@@ -350,7 +350,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
   // ---------- واجهة المستخدم ----------
   return (
     <main
-      className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans text-right"
+      className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-3 sm:p-6 relative overflow-hidden font-sans text-right"
       dir="rtl"
     >
       {/* خلفيات زخرفية محسّنة */}
@@ -358,15 +358,15 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
       <div className="absolute bottom-1/4 -right-1/4 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl animate-float" style={{animationDelay: '1s'}} />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-500/5 rounded-full blur-3xl animate-pulse" style={{animationDuration: '4s'}} />
 
-      <div className="w-full max-w-xl bg-slate-900/90 backdrop-blur-xl border border-slate-800/50 rounded-3xl shadow-2xl overflow-hidden z-10 animate-scale-in">
+      <div className="w-full max-w-[520px] bg-slate-900/95 backdrop-blur-xl border border-slate-800/60 rounded-3xl shadow-2xl overflow-hidden z-10 animate-scale-in">
         {/* رأس الصفحة المحسّن */}
-        <div className="p-8 border-b border-slate-800/50 text-center bg-gradient-to-b from-slate-900/80 to-slate-900/50 relative overflow-hidden">
+        <div className="p-5 sm:p-7 border-b border-slate-800/50 text-center bg-gradient-to-b from-slate-900/80 to-slate-900/50 relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-br from-teal-500/5 to-blue-500/5"></div>
           <div className="relative">
             <div className="inline-flex items-center justify-center p-4 bg-gradient-to-br from-teal-500/20 to-sky-500/20 rounded-2xl mb-4 shadow-lg border border-teal-500/30">
               <Activity className="w-10 h-10 text-teal-400 animate-pulse" style={{animationDuration: '2s'}} />
             </div>
-            <h1 className="text-2xl font-black bg-gradient-to-l from-teal-400 via-sky-400 to-blue-400 bg-clip-text text-transparent mb-2">
+            <h1 className="text-xl sm:text-2xl leading-relaxed font-black bg-gradient-to-l from-teal-400 via-sky-400 to-blue-400 bg-clip-text text-transparent mb-2">
               نظام التشخيص الطبي الذكي
             </h1>
             <p className="text-sm text-slate-400 font-semibold">
@@ -681,6 +681,9 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
           <p className="text-slate-500 font-medium">
             نتائج التحليل أولية وتحتاج إلى مراجعة الطبيب
           </p>
+          <a href="/privacy" className="mt-2 inline-block font-bold text-sky-300 underline underline-offset-4 hover:text-sky-200">
+            سياسة الخصوصية والبيانات
+          </a>
         </div>
       </div>
     </main>

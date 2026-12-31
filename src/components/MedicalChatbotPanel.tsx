@@ -1,11 +1,12 @@
 ﻿import React, { useEffect, useRef, useState } from "react";
-import { Bot, Send, Sparkles, ShieldCheck, User as UserIcon, AlertTriangle, HelpCircle, Upload, FileText, Image as ImageIcon } from "lucide-react";
+import { Bot, Send, Sparkles, ShieldCheck, User as UserIcon, AlertTriangle, HelpCircle, Upload, FileText, Image as ImageIcon, LogOut } from "lucide-react";
 import { DiagnosticResult, Severity } from "../types";
 import { api } from "../lib/api";
 
 interface MedicalChatbotProps {
   activeScanResult?: DiagnosticResult | null;
   onUploadFile?: (file: File, kind: "image" | "document") => void;
+  onLogout?: () => void;
 }
 
 interface ChatMessage {
@@ -21,7 +22,7 @@ const QUICK_QUESTIONS = [
   { icon: HelpCircle, label: "اشرح التشخيص بالتفصيل" }
 ];
 
-export default function MedicalChatbotPanel({ activeScanResult, onUploadFile }: MedicalChatbotProps) {
+export default function MedicalChatbotPanel({ activeScanResult, onUploadFile, onLogout }: MedicalChatbotProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "welcome",
@@ -119,7 +120,7 @@ export default function MedicalChatbotPanel({ activeScanResult, onUploadFile }: 
             <p className="text-[10px] text-slate-400">متصل الآن</p>
           </div>
         </div>
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400" title="المساعد متصل">
           <ShieldCheck className="h-3.5 w-3.5" />
         </span>
       </div>
@@ -136,7 +137,7 @@ export default function MedicalChatbotPanel({ activeScanResult, onUploadFile }: 
       )}
 
       {/* messages */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      <div className="chat-scrollbar flex-1 space-y-3 overflow-y-auto p-4">
         {messages.map((message) => (
           <div key={message.id} className={`flex ${message.sender === "user" ? "justify-end" : "justify-start"}`}>
             <div
@@ -180,6 +181,18 @@ export default function MedicalChatbotPanel({ activeScanResult, onUploadFile }: 
               {label}
             </button>
           ))}
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/10 px-3 py-1.5 text-[10px] font-extrabold text-rose-200 hover:border-rose-300/60 hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+              aria-label="خروج من الحساب"
+              title="خروج من الحساب"
+            >
+              <LogOut className="h-3 w-3 scale-x-[-1]" />
+              خروج
+            </button>
+          )}
         </div>
       </div>
 

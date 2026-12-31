@@ -141,7 +141,7 @@ export default function DoctorScansPanel({
         </p>
       ) : (
         <>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="جدول سجلات الفحوصات الطبية">
             <table className="w-full text-right text-xs">
               <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-100">
                 <tr>
@@ -163,8 +163,10 @@ export default function DoctorScansPanel({
                       <td className="p-4 text-slate-500">
                         {scan.patientAge ? `${scan.patientAge} عاماً` : "العمر غير محدد"} / {scan.patientGender || "غير محدد"}
                       </td>
-                      <td className="p-4">
-                        <span className="bg-slate-100 p-1 px-2.5 rounded-lg border border-slate-250/70 font-mono text-slate-700 text-[11px] font-semibold">{scan.scanType}</span>
+                      <td className="min-w-[96px] p-4 whitespace-nowrap">
+                        <span className="inline-flex max-w-full items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-semibold leading-4 text-slate-700 whitespace-nowrap">
+                          {scan.scanType}
+                        </span>
                       </td>
                       <td className="p-4 text-slate-700 font-medium max-w-[200px] truncate animate-fade-in" title={diagnosis?.diagnosis}>
                         {diagnosis?.diagnosis || "برجاء صياغة التشخيص"}

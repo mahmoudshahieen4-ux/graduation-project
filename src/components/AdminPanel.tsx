@@ -421,7 +421,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
             <ShieldAlert className="w-5 h-5 text-violet-600" />
             <h3 className="font-extrabold text-slate-800 text-sm">إدارة اعتماد الأطباء</h3>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
           <input value={doctorSearch} onChange={(event) => setDoctorSearch(event.target.value)} placeholder="ابحث عن طبيب..." className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs" />
           <input value={doctorSpecialty} onChange={(event) => setDoctorSpecialty(event.target.value)} placeholder="التخصص" aria-label="تصفية حسب التخصص" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs w-24" />
           <input type="date" value={doctorFrom} onChange={(event) => setDoctorFrom(event.target.value)} aria-label="من تاريخ تسجيل الطبيب" className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2 text-xs" />
@@ -445,7 +445,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
             {doctorAccountsError}
           </p>
         )}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="جدول اعتماد الأطباء">
           <table className="w-full text-right text-xs">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-100">
               <tr>
@@ -536,7 +536,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
                 </tr>
               ))}
               {doctorAccounts.length === 0 && (
-                <tr><td colSpan={5} className="p-8 text-center text-slate-400">لا توجد حسابات أطباء بهذه الحالة.</td></tr>
+                <tr><td colSpan={5} className="p-8 text-center text-slate-600">لا توجد حسابات أطباء بهذه الحالة.</td></tr>
               )}
             </tbody>
           </table>
@@ -578,7 +578,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="جدول طلبات التحقق الطبية">
           <table className="w-full text-right text-xs">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-100">
               <tr>
@@ -621,7 +621,7 @@ export default function AdminPanel({ user }: AdminPanelProps) {
                 </tr>
               ))}
               {verificationRequests.length === 0 && (
-                <tr><td colSpan={7} className="p-8 text-center text-slate-400">لا توجد طلبات تحقق مطابقة.</td></tr>
+                <tr><td colSpan={7} className="p-8 text-center text-slate-600">لا توجد طلبات تحقق مطابقة.</td></tr>
               )}
             </tbody>
           </table>
@@ -767,9 +767,9 @@ export default function AdminPanel({ user }: AdminPanelProps) {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="جدول حسابات المستخدمين">
             {loading ? (
-              <p className="text-slate-400 text-xs py-8 text-center">جاري استجلاء الحسابات من الخادم...</p>
+              <p className="text-slate-600 text-xs py-8 text-center">جاري استجلاء الحسابات من الخادم...</p>
             ) : filteredUsers.length === 0 ? (
               <p className="text-slate-400 text-xs py-8 text-center">لا توجد حسابات متطابقة مع شروط البحث المكتوبة.</p>
             ) : (

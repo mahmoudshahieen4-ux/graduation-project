@@ -148,7 +148,7 @@ export default function DoctorDashboard({ user }: DoctorDashboardProps) {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold" role="alert">
+        <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-700 text-sm font-bold" role="alert">
           ⚠️ {error}
         </div>
       )}

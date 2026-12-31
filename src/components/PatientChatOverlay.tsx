@@ -12,6 +12,7 @@ interface PatientChatOverlayProps {
   onToggleMaximized: () => void;
   activeScanResult?: DiagnosticResult | null;
   onUploadFile: (file: File, kind: "image" | "document") => void;
+  onLogout?: () => void;
 }
 
 export default function PatientChatOverlay({
@@ -22,6 +23,7 @@ export default function PatientChatOverlay({
   onToggleMaximized,
   activeScanResult,
   onUploadFile,
+  onLogout,
 }: PatientChatOverlayProps) {
   return (
     <>
@@ -40,6 +42,9 @@ export default function PatientChatOverlay({
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:justify-start bg-black/30 p-0 sm:p-6">
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="المساعد الطبي الذكي"
             className={`bg-white shadow-2xl overflow-hidden relative transition-all duration-200 ${
               isMaximized
                 ? "w-full h-full sm:w-[95vw] sm:h-[92vh] rounded-none sm:rounded-3xl"
@@ -64,7 +69,7 @@ export default function PatientChatOverlay({
             </div>
             <div className="h-full">
               <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-600" role="status">جارٍ تحميل المساعد الطبي...</div>}>
-                <MedicalChatbot activeScanResult={activeScanResult} onUploadFile={onUploadFile} />
+                <MedicalChatbot activeScanResult={activeScanResult} onUploadFile={onUploadFile} onLogout={onLogout} />
               </Suspense>
             </div>
           </div>

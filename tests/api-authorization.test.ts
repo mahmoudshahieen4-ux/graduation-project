@@ -525,6 +525,15 @@ test("doctor APIs enforce assigned-patient and call ownership authorization", as
   });
   assert.equal(rawScan.status, 201, JSON.stringify(rawScan.body));
 
+  const staleReview = await request(
+    baseUrl,
+    `/api/scans/${rawScan.body.id}/diagnosis`,
+    doctorTwoLogin.token,
+    "PUT",
+    { ...review, version: 999 },
+  );
+  assert.equal(staleReview.status, 409);
+
   const approvedReview = await request(
     baseUrl,
     `/api/scans/${rawScan.body.id}/diagnosis`,

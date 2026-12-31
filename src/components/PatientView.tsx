@@ -33,8 +33,9 @@ type TabKey = "scan" | "profile" | "history" | "doctorChat";
 
 interface PatientViewProps {
   user: User;
+  onLogout?: () => void;
 }
-export default function PatientView({ user }: PatientViewProps) {
+export default function PatientView({ user, onLogout }: PatientViewProps) {
   const queryClient = useQueryClient();
   /* ---------------- notification state --------------- */
   const { notifications, unreadCount, loading, error, markAsRead, markAllAsRead, filteredNotifications, loadMoreNotifications, hasMore: hasMoreNotifications } = useNotifications({ user });
@@ -317,7 +318,7 @@ export default function PatientView({ user }: PatientViewProps) {
   /* ------------------------------------------------------------------ */
   return (
     <div className="patient-view min-h-screen bg-gradient-to-br from-blue-50/40 via-white to-teal-50/40 text-right font-sans" dir="rtl">
-      <div className="max-w-[1400px] mx-auto p-6 flex flex-col lg:flex-row gap-6">
+      <div className="max-w-[1400px] mx-auto p-3 sm:p-5 lg:p-6 flex flex-col lg:flex-row gap-4 sm:gap-6">
         <PatientSidebar
           user={user}
           avatarUrl={avatarUrl}
@@ -465,6 +466,7 @@ export default function PatientView({ user }: PatientViewProps) {
         onToggleMaximized={() => setIsChatMaximized((previous) => !previous)}
         activeScanResult={activeScan?.result}
         onUploadFile={handleChatUploadFile}
+        onLogout={onLogout}
       />
     </div>
   );

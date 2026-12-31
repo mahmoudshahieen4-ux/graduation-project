@@ -259,7 +259,7 @@ export function HistoryTab({ files, onOpen, onRemove, isPdf, hasMore, loadingMor
                   ) : (
                     <img src={scan.imageUrl} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" alt="" referrerPolicy="no-referrer" />
                   )}
-                  <span className="absolute top-2 right-2 bg-white/95 backdrop-blur-sm px-2 py-0.5 rounded-lg text-[9px] font-extrabold text-[#0F8F8F] flex items-center gap-1 shadow-md">
+                  <span className="absolute top-2 right-2 bg-white/95 backdrop-blur-sm px-2 py-0.5 rounded-lg text-[9px] font-extrabold text-teal-800 flex items-center gap-1 shadow-md">
                     {isPdf(scan.imageUrl) ? <FileIcon className="w-3 h-3" /> : <ImageIcon className="w-3 h-3" />}
                     {scan.scanType}
                   </span>

@@ -256,7 +256,7 @@ export default function PatientDoctorChat({ patientId, patientName, assignedDoct
     <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden flex flex-col h-[600px]">
       <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/60">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-[#0FA3A3]/10 border border-[#0FA3A3]/30 flex items-center justify-center text-[#0F8F8F] shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-800 shrink-0">
             <Stethoscope className="w-5 h-5" />
           </div>
           <div className="min-w-0">
@@ -268,7 +268,7 @@ export default function PatientDoctorChat({ patientId, patientName, assignedDoct
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => call.startCall(doctor.id, doctor.name, "audio")}
-              className="w-9 h-9 rounded-xl bg-[#0FA3A3]/10 border border-[#0FA3A3]/30 text-[#0F8F8F] flex items-center justify-center hover:bg-[#0FA3A3]/20"
+              className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center hover:bg-teal-100"
               aria-label="مكالمة صوتية"
               title="مكالمة صوتية"
             >
@@ -276,7 +276,7 @@ export default function PatientDoctorChat({ patientId, patientName, assignedDoct
             </button>
             <button
               onClick={() => call.startCall(doctor.id, doctor.name, "video")}
-              className="w-9 h-9 rounded-xl bg-[#0FA3A3]/10 border border-[#0FA3A3]/30 text-[#0F8F8F] flex items-center justify-center hover:bg-[#0FA3A3]/20"
+              className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center hover:bg-teal-100"
               aria-label="مكالمة فيديو"
               title="مكالمة فيديو"
             >
@@ -315,7 +315,7 @@ export default function PatientDoctorChat({ patientId, patientName, assignedDoct
               {item.avatarUrl ? (
                 <img src={item.avatarUrl} alt="" className="w-8 h-8 rounded-full object-cover" />
               ) : (
-                <span className="w-8 h-8 rounded-full bg-[#0FA3A3]/10 flex items-center justify-center text-[#0F8F8F]">
+                <span className="w-8 h-8 rounded-full bg-teal-50 flex items-center justify-center text-teal-800">
                   <Stethoscope className="w-4 h-4" />
                 </span>
               )}
@@ -463,7 +463,7 @@ export default function PatientDoctorChat({ patientId, patientName, assignedDoct
             className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-colors shrink-0 ${
               listening
                 ? "bg-rose-50 border-rose-200 text-rose-600 animate-pulse"
-                : "bg-slate-50 border-slate-200 text-slate-500 hover:text-[#0F8F8F] hover:border-[#0FA3A3]/40"
+                : "bg-slate-50 border-slate-200 text-slate-500 hover:text-teal-800 hover:border-teal-300"
             } disabled:opacity-40`}
           >
             {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}

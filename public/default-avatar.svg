@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="64" fill="#dbeafe"/>
-  <circle cx="64" cy="46" r="24" fill="#3b82f6"/>
-  <path d="M20 116c3-24 20-38 44-38s41 14 44 38" fill="#3b82f6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="صورة حساب افتراضية">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dbeafe"/>
+      <stop offset="1" stop-color="#ccfbf1"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="64" fill="url(#bg)"/>
+  <circle cx="64" cy="46" r="22" fill="#2563eb"/>
+  <path d="M20 116c3-24 20-38 44-38s41 14 44 38" fill="#0f766e"/>
+  <path d="M51 55c4 5 22 5 26 0" fill="none" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/>
 </svg>
